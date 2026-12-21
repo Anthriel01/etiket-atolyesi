@@ -5,6 +5,7 @@ import re
 import tempfile
 import threading
 import time
+from dataclasses import asdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from PIL import Image, UnidentifiedImageError
@@ -87,7 +88,10 @@ class FolderImageStore:
             raise InvalidInput("Grup dosyası bozuk.")
         try:
             return [
-                Group(id=str(item["id"]), name=str(item["name"]), color=str(item["color"]))
+                Group(
+                    id=str(item["id"]), name=str(item["name"]), color=str(item["color"]),
+                    key=str(item.get("key") or ""), w=item.get("w"), h=item.get("h"),
+                )
                 for item in raw
             ]
         except (KeyError, TypeError) as e:
@@ -95,7 +99,7 @@ class FolderImageStore:
 
     def save_groups(self, groups: list[Group]) -> None:
         self._ensure_root()
-        payload = [{"id": g.id, "name": g.name, "color": g.color} for g in groups]
+        payload = [asdict(g) for g in groups]
         with self._lock:
             _atomic_write_json(self._groups_path, payload)
 

@@ -4,6 +4,7 @@ import os
 from typing import Any, Literal
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Image
 from pydantic import BaseModel, Field
 
 from app.agent.client import AtolyeClient
@@ -12,7 +13,9 @@ server = MCPServer(
     "etiket-atolyesi",
     instructions=(
         "Yerel ses transkripti ve görsel etiketleme aracı. Okuma serbest. Değişiklikler öneri olarak "
-        "gider ve kullanıcı arayüzde onaylayana kadar hiçbir dosyaya yazılmaz."
+        "gider ve kullanıcı arayüzde onaylayana kadar hiçbir dosyaya yazılmaz. Kullanıcı canlı etiketleme "
+        "isterse: live_next çağır, görsele bak, live_place ile kutula, 'finished' gelene kadar yinele. "
+        "'wait' gelirse kullanıcı kontrol ediyordur, live_next'i yeniden çağır."
     ),
 )
 client = AtolyeClient(author=os.environ.get("ATOLYE_AJAN", "ajan"))
@@ -75,6 +78,25 @@ def get_image(project_id: str, name: str) -> Any:
 def suggest_boxes(project_id: str, name: str, boxes: list[SuggestedBox], note: str = "") -> Any:
     """Bir görsele eklenecek kutular önerir. Var olan kutulara dokunmaz."""
     return client.suggest_boxes(project_id, name, [b.model_dump() for b in boxes], note)
+
+
+@server.tool()
+def live_next() -> Any:
+    """Canlı oturumda sıradaki görseli ve kullanılabilecek grupları verir. Görsel yanıta eklidir."""
+    task = client.live_next()
+    return [task, Image(data=client.live_view(), format="jpeg")] if task["state"] == "image" else task
+
+
+@server.tool()
+def live_zoom(x: float, y: float, w: float, h: float) -> Any:
+    """Açık görselin bir bölümünü büyütür. Koordinatlar 0..1, tüm görsele göre. Küçük nesnelerde kullan."""
+    return Image(data=client.live_view((x, y, w, h)), format="jpeg")
+
+
+@server.tool()
+def live_place(name: str, boxes: list[SuggestedBox]) -> Any:
+    """Açık görsele kutuları yazar, kullanıcı ekranda görür. Nesne yoksa boş liste gönder."""
+    return client.live_place(name, [b.model_dump() for b in boxes])
 
 
 if __name__ == "__main__":

@@ -16,6 +16,9 @@ class GroupBody(BaseModel):
     id: str
     name: str
     color: str
+    key: str = ""
+    w: float | None = None
+    h: float | None = None
 
 
 class BoxBody(BaseModel):
@@ -62,7 +65,7 @@ def build_router(service: ImageService) -> APIRouter:
 
     @r.put("/projects/{id}/groups")
     def save_groups(id: str, body: list[GroupBody]):
-        return service.save_groups(id, [Group(g.id, g.name, g.color) for g in body])
+        return service.save_groups(id, [Group(**g.model_dump()) for g in body])
 
     @r.get("/projects/{id}/image")
     def image(id: str, name: str):

@@ -356,7 +356,7 @@ def test_router_end_to_end(tmp_path: Path):
     )
     assert r.status_code == 200
     assert client.get(f"/api/images/projects/{pid}/groups").json() == [
-        {"id": "g1", "name": "Araç", "color": "#d8bd6a"}
+        {"id": "g1", "name": "Araç", "color": "#d8bd6a", "key": "", "w": None, "h": None}
     ]
 
     # Get & save image
@@ -431,3 +431,21 @@ def test_yolo_same_stem_images_keep_their_own_labels(tmp_path: Path) -> None:
     assert texts == {"a.txt": "0 0.250000 0.250000 0.500000 0.500000\n", "a-2.txt": ""}
     assert {p.name for p in (out / "images").iterdir()} == {"a.jpg", "a-2.png"}
     assert "path:" not in (out / "data.yaml").read_text(encoding="utf-8")
+
+
+def test_group_shortcuts_and_ready_box_size(tmp_path: Path) -> None:
+    service = ImageService(MemoryProjectRepo(), FolderImageStore, [])
+    pid = service.add_project(str(tmp_path))["id"]
+    drone = Group("g1", "drone", "#ff0000", key="d", w=0.05, h=0.02)
+    assert service.save_groups(pid, [drone, Group("g2", "roket", "#00ff00")])[0]["key"] == "d"
+    again = ImageService(service._repo, FolderImageStore, []).get_groups(pid)
+    assert (again[0]["w"], again[0]["h"], again[1]["key"], again[1]["w"]) == (0.05, 0.02, "", None)
+    for bad in (Group("g2", "roket", "#00ff00", key="d"), Group("g2", "x", "#00ff00", key="?"), Group("g2", "x", "#00ff00", w=2)):
+        with pytest.raises(InvalidInput):
+            service.save_groups(pid, [drone, bad])
+
+
+def test_groups_saved_before_shortcuts_still_open(tmp_path: Path) -> None:
+    (tmp_path / ".etiket").mkdir()
+    (tmp_path / ".etiket" / "gruplar.json").write_text('[{"id":"g","name":"drone","color":"#ff0000"}]', encoding="utf-8")
+    assert FolderImageStore(tmp_path).groups() == [Group("g", "drone", "#ff0000")]

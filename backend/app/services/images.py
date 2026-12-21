@@ -1,7 +1,9 @@
 import math
 import re
 import threading
+import uuid
 from collections.abc import Callable, Iterable
+from dataclasses import asdict
 from pathlib import Path
 from typing import Protocol
 
@@ -130,9 +132,33 @@ class ImageService:
         )
         return _labels_dict(saved)
 
-    def check_boxes(self, id: str, boxes: Iterable[Box]) -> None:
+    def named_boxes(self, id: str, boxes: list) -> tuple[Box, ...]:
+        """Turns what an agent sends ({group name, x, y, w, h}) into checked boxes."""
         _, store = self._store(id)
-        _validate_boxes(boxes, {g.id for g in store.groups()})
+        groups = {g.name.casefold(): g.id for g in store.groups()}
+        out = []
+        for b in boxes:
+            try:
+                name, sides = str(b["group"]), [float(b[k]) for k in ("x", "y", "w", "h")]
+            except (KeyError, TypeError, ValueError):
+                raise InvalidInput("Kutu group, x, y, w, h alanlarını taşımalı.") from None
+            if name.casefold() not in groups:
+                raise InvalidInput(f"“{name}” adında bir grup yok.")
+            out.append(Box(uuid.uuid4().hex[:12], groups[name.casefold()], *sides))
+        return _validate_boxes(out, set(groups.values()))
+
+    def add_named_boxes(self, id: str, name: str, boxes: list) -> dict:
+        """Adds boxes next to the existing ones, even if the user is saving the same image."""
+        fresh = self.named_boxes(id, boxes)
+        _, store = self._store(id)
+        for attempt in range(3):
+            now = store.labels(name)
+            try:
+                return self.save_image(id, name, ImageLabels((*now.boxes, *fresh), now.done, now.revision))
+            except Conflict:
+                if attempt == 2:
+                    raise
+        raise AssertionError
 
     def get_file(self, id: str, name: str) -> Path:
         _, store = self._store(id)
@@ -174,6 +200,7 @@ class ImageService:
 def _validate_groups(groups: list[Group]) -> list[Group]:
     seen: set[str] = set()
     names: set[str] = set()
+    keys: set[str] = set()
     cleaned: list[Group] = []
     for g in groups:
         gid = g.id.strip()
@@ -189,9 +216,17 @@ def _validate_groups(groups: list[Group]) -> list[Group]:
             raise InvalidInput(f"“{name}” adında bir grup zaten var.")
         if not _COLOR_RE.fullmatch(color):
             raise InvalidInput("Grup rengi #rrggbb biçiminde olmalı.")
+        if g.key and (len(g.key) != 1 or not g.key.isalnum()):
+            raise InvalidInput("Kısayol tek bir harf ya da rakam olmalı.")
+        if g.key in keys:
+            raise InvalidInput(f"“{g.key}” tuşu başka bir grupta kullanılıyor.")
+        if any(v is not None and not _MIN_BOX_SIZE <= v <= 1 for v in (g.w, g.h)):
+            raise InvalidInput("Hazır kutu boyutu görselin %100'ünü aşamaz.")
+        if g.key:
+            keys.add(g.key)
         seen.add(gid)
         names.add(name.casefold())
-        cleaned.append(Group(id=gid, name=name, color=color))
+        cleaned.append(Group(gid, name, color, g.key, g.w, g.h))
     return cleaned
 
 
@@ -222,7 +257,7 @@ def _validate_boxes(boxes: Iterable[Box], valid_groups: set[str]) -> tuple[Box, 
 
 
 def _group_dict(g: Group) -> dict:
-    return {"id": g.id, "name": g.name, "color": g.color}
+    return asdict(g)
 
 
 def _labels_dict(labels: ImageLabels) -> dict:

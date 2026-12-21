@@ -9,6 +9,8 @@ const SECTIONS: [string, [string, string][]][] = [
       ["Kutuyu sürükle", "Taşır; kenarından ya da köşesinden boyutlandırır"],
       ["Tekrar tıkla", "Üst üste kutularda alttakini seçer"],
       ["1 – 9", "Grup seçer; kutu seçiliyse grubunu değiştirir"],
+      ["Gruba atadığın tuş", "İmlecin yerine o gruptan hazır kutu koyar"],
+      ["C", "Önceki görselin kutularını kopyalar"],
       ["G", "Yeni grup adı yaz"],
       ["Shift + oklar", "Seçili kutuyu 1 piksel kaydırır"],
       ["Del", "Seçili kutuyu siler"],

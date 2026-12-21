@@ -3,8 +3,10 @@
 import argparse
 import json
 import sys
+import time
 
 from app.agent.client import AtolyeClient
+from app.config import Config
 
 
 def parser() -> argparse.ArgumentParser:
@@ -37,6 +39,14 @@ def parser() -> argparse.ArgumentParser:
     c.add_argument("name")
     c.add_argument("boxes", help="JSON ya da stdin için '-'")
     c.add_argument("--note", default="")
+    c = sub.add_parser("live-next", help="canlı oturumda sıradaki görsel; resmin yolu 'view' alanında")
+    c.add_argument("--wait", type=float, default=20)
+    c = sub.add_parser("live-zoom", help="açık görselin bir bölümünü büyüt (0..1 oranlar)")
+    for side in "xywh":
+        c.add_argument(side, type=float)
+    c = sub.add_parser("live-place", help="açık görsele kutuları yaz; boş liste: nesne yok")
+    c.add_argument("name")
+    c.add_argument("boxes", help="JSON ya da stdin için '-'")
     return p
 
 
@@ -57,7 +67,35 @@ def run(a: argparse.Namespace, api: AtolyeClient):
         case "image":
             return api.image(a.project, a.name)
         case "suggest-boxes":
-            return api.suggest_boxes(a.project, a.name, json.loads(_text(a.boxes)), a.note)
+            return api.suggest_boxes(a.project, a.name, _boxes(a.boxes), a.note)
+
+        case "live-next":
+            task = api.live_next(a.wait)
+            return task | {"view": _view(api.live_view(), "gorsel")} if task["state"] == "image" else task
+        case "live-zoom":
+            return {"view": _view(api.live_view((a.x, a.y, a.w, a.h)), "yakin")}
+        case "live-place":
+            return api.live_place(a.name, _boxes(a.boxes))
+
+
+def _view(data: bytes, kind: str) -> str:
+    """Agents on the command line look at files, so the picture is left in the data folder."""
+    folder = Config.from_env().data / "ajan"
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob(f"{kind}-*.jpg"):
+        old.unlink(missing_ok=True)
+    path = folder / f"{kind}-{time.time_ns()}.jpg"
+    path.write_bytes(data)
+    return str(path)
+
+
+def _boxes(value: str) -> list[dict]:
+    """JSON, also with the single quotes that survive every Windows shell."""
+    text = _text(value)
+    try:
+        return json.loads(text)
+    except ValueError:
+        return json.loads(text.replace("'", '"'))
 
 
 def _text(value: str) -> str:

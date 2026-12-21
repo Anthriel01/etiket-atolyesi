@@ -3,11 +3,13 @@ from typing import Any
 
 import httpx
 
+from app.agent.vision import prepare
+
 DEFAULT_URL = "http://127.0.0.1:8790"
 
 
 class AtolyeClient:
-    """What an agent may do: read everything, propose changes. Accepting stays with the user."""
+    """What an agent may do: read everything, propose changes, and label live while the user's session is open."""
 
     def __init__(self, author: str = "ajan", http: httpx.Client | None = None):
         self._author = author
@@ -41,6 +43,23 @@ class AtolyeClient:
 
     def suggest_boxes(self, project_id: str, name: str, boxes: list[dict], note: str = "") -> Any:
         return self._suggest("boxes", project_id, name, {"boxes": boxes}, note)
+
+    def live_next(self, wait: float = 20) -> Any:
+        return self._call("POST", "/api/live/claim", json={"author": self._author, "wait": wait})
+
+    def live_place(self, name: str, boxes: list[dict]) -> Any:
+        return self._call("POST", "/api/live/place", json={"name": name, "boxes": boxes})
+
+    def live_view(self, region: tuple[float, float, float, float] | None = None) -> bytes:
+        """The image being labelled right now, or an enlarged part of it."""
+        state = self._call("GET", "/api/live")
+        if not state or not state["current"]:
+            raise RuntimeError("Şu an açık bir görsel yok. Önce live-next ile sıradakini iste.")
+        path = f"/api/images/projects/{state['project_id']}/file"
+        res = self._http.get(path, params={"name": state["current"]})
+        if res.is_error:
+            raise RuntimeError(f"Görsel okunamadı: {res.status_code}")
+        return prepare(res.content, region)
 
     def _suggest(self, kind: str, target_id: str, key: str, payload: dict, note: str) -> Any:
         body = {"kind": kind, "target_id": target_id, "key": key, "payload": payload,

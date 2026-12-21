@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { errorText } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { Canvas, type CanvasHandle } from "./canvas/Canvas";
 import { imagesApi } from "./data/api";
@@ -13,8 +14,13 @@ import { onFocusedControl, useKeys } from "./hooks/useKeys";
 import { useShownImage } from "./hooks/useShownImage";
 import { useUpload } from "./hooks/useUpload";
 import { moved } from "./model/geometry";
-import { neighbour } from "./model/navigation";
-import { newId, type Box, type Group, type Rect } from "./model/types";
+import { groupForKey, keyLabel, takenOver } from "./model/shortcuts";
+import { copied, FIRST_SIZE, stampAt, type Share } from "./model/stamp";
+import { LiveBar } from "./live/LiveBar";
+import { LiveDialog } from "./live/LiveDialog";
+import { useLive } from "./live/useLive";
+import { neighbour, type Filter } from "./model/navigation";
+import { newId, type Box, type Group, type Point, type Rect } from "./model/types";
 import { BoxList } from "./panels/BoxList";
 import { DonePanel } from "./panels/DonePanel";
 import { ExportDialog } from "./panels/ExportDialog";
@@ -40,11 +46,13 @@ export function Annotator({ projectId }: { projectId: string }) {
   const [selectedId, setSelected] = useState<string | null>(null);
   const [hoverId, setHover] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<Rect | null>(null);
-  const [openOnly, setOpenOnly] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
   const [listOpen, setListOpen] = useState(() => (recall(projectId, "list") ?? (innerWidth >= 1200 ? "1" : "0")) === "1");
-  const [dialog, setDialog] = useState<"help" | "export" | null>(null);
+  const [dialog, setDialog] = useState<"help" | "export" | "live" | null>(null);
   const [dropping, setDropping] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
+  const mouse = useRef<Point | null>(null);
+  const sizes = useRef<Record<string, Share>>(JSON.parse(recall(projectId, "sizes") ?? "{}"));
   const nameField = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
 
@@ -65,8 +73,23 @@ export function Annotator({ projectId }: { projectId: string }) {
     [store, setWanted],
   );
   const step = (by: 1 | -1) => {
-    const next = images && wanted && neighbour(images, wanted, by, openOnly);
+    const next = images && wanted && neighbour(images, wanted, by, filter);
     if (next) goTo(next);
+  };
+
+  const { live, ...liveSession } = useLive(projectId, {
+    onOpen: goTo,
+    onLabelled: (name) => {
+      store.open(name).catch(() => {});
+      reloadImages();
+    },
+  });
+  /** The user agrees with what the agent did, possibly after fixing it. */
+  const approve = async () => {
+    if (!live?.last) return;
+    store.setDone(live.last, true);
+    await store.flush(live.last);
+    await liveSession.advance();
   };
 
   const { upload, busy: uploading } = useUpload(projectId, (names) => {
@@ -95,14 +118,22 @@ export function Annotator({ projectId }: { projectId: string }) {
 
   useEffect(() => () => void store.flushAll(), [store]);
 
+  const learnSize = (groupId: string, { w, h }: Rect) => {
+    sizes.current[groupId] = { w, h };
+    remember(projectId, "sizes", JSON.stringify(sizes.current));
+  };
   const addBox = (rect: Rect, group: Group) => {
     if (!shown) return;
+    learnSize(group.id, rect);
     const id = newId();
     store.edit(shown, (all) => [...all, { ...rect, id, group_id: group.id }]);
     setSelected(id);
   };
-  const updateBox = (box: Box, tag?: string) =>
-    shown && store.edit(shown, (all) => all.map((b) => (b.id === box.id ? box : b)), tag);
+  const updateBox = (box: Box, tag?: string) => {
+    if (!shown) return;
+    learnSize(box.group_id, box);
+    store.edit(shown, (all) => all.map((b) => (b.id === box.id ? box : b)), tag);
+  };
   const removeBox = (id: string) => shown && store.edit(shown, (all) => all.filter((b) => b.id !== id));
 
   const draw = (rect: Rect) => {
@@ -118,10 +149,42 @@ export function Annotator({ projectId }: { projectId: string }) {
     } else if (selected && selected.group_id !== group.id) updateBox({ ...selected, group_id: group.id });
   };
   const addGroup = async (name: string, color: string) => {
-    const group = { id: newId(), name, color };
+    const group: Group = { id: newId(), name, color, key: "", w: null, h: null };
     const ok = await change((all) => [...all, group]);
     if (ok) pick(group);
     return ok;
+  };
+  const assignKey = async (group: Group, key: string) => {
+    if (key === group.key) return;
+    const owner = key && groups.find((g) => g.key === key);
+    if (owner) return void toast(`${keyLabel(key)} tuşu ${owner.name} grubunda. Önce oradan kaldır.`);
+    const ok = await change((all) => all.map((g) => (g.id === group.id ? { ...g, key } : g)));
+    if (!ok || !key) return;
+    toast(`${keyLabel(key)}: imlecin yerine ${group.name} kutusu koyar.`, { description: takenOver(key, groups) ?? undefined });
+  };
+  const stamp = (group: Group) => {
+    if (!settled) return;
+    const at = canvas.current?.pointer();
+    if (!at) return void toast("Kutu koymak için imleci görselin üstüne getir.", { id: "stamp" });
+    const size = group.w && group.h ? { w: group.w, h: group.h } : (sizes.current[group.id] ?? FIRST_SIZE);
+    choose(group.id);
+    setWaiting(null);
+    addBox(stampAt(at, size), group);
+  };
+  const copyPrevious = async () => {
+    const from = images?.[index - 1]?.name;
+    if (!settled || !shown) return;
+    if (!from) return void toast("Bu ilk görsel, öncesinde kopyalanacak kutu yok.", { id: "copy" });
+    try {
+      await store.open(from);
+    } catch (e) {
+      return void toast.error(errorText(e));
+    }
+    const fresh = copied(store.doc(from)?.history.present ?? NO_BOXES, store.doc(shown)?.history.present ?? NO_BOXES);
+    if (!fresh.length) return void toast("Önceki görselden kopyalanacak yeni kutu yok.", { id: "copy" });
+    store.edit(shown, (all) => [...all, ...fresh]);
+    setSelected(null);
+    toast(`${fresh.length} kutu kopyalandı. Yerlerini kontrol et.`, { id: "copy" });
   };
   const removeGroup = async (group: Group) => {
     await store.flushAll();
@@ -133,7 +196,8 @@ export function Annotator({ projectId }: { projectId: string }) {
   const toggleDone = () => settled && doc && store.setDone(doc.name, !doc.done);
   const finish = () => {
     if (!settled || !images || !wanted) return;
-    const next = neighbour(images, wanted, 1, openOnly);
+    if (live?.phase === "review" && wanted === live.last) return void approve();
+    const next = neighbour(images, wanted, 1, filter);
     store.setDone(wanted, true);
     if (next) return goTo(next);
     void store.flush(wanted);
@@ -162,6 +226,11 @@ export function Annotator({ projectId }: { projectId: string }) {
     const arrow = ARROWS[key];
     if (arrow && e.shiftKey) {
       if (selected && doc) updateBox(moved(selected, arrow[0] / doc.width, arrow[1] / doc.height), `nudge:${selected.id}`);
+      return true;
+    }
+    const own = groupForKey(groups, e.key);
+    if (own) {
+      if (!e.repeat) stamp(own);
       return true;
     }
     if (/^[1-9]$/.test(key)) {
@@ -204,6 +273,9 @@ export function Annotator({ projectId }: { projectId: string }) {
         return true;
       case "-":
         canvas.current?.zoom(1 / 1.4);
+        return true;
+      case "c":
+        if (!e.repeat) void copyPrevious();
         return true;
       case "g":
         nameField.current?.focus();
@@ -256,16 +328,32 @@ export function Annotator({ projectId }: { projectId: string }) {
         onStep={step}
         onZoom={(k) => canvas.current?.zoom(k)}
         onFit={() => canvas.current?.fit()}
+        onCopy={() => void copyPrevious()}
+        liveOn={liveSession.active}
+        onLive={() => setDialog("live")}
         onExport={() => setDialog("export")}
         onHelp={() => setDialog("help")}
       />
+      {live && (
+        <LiveBar
+          live={live}
+          onNext={() => void approve()}
+          onStop={() => void liveSession.stop()}
+          onClose={liveSession.dismiss}
+          onReview={() => {
+            setFilter("review");
+            goTo(images?.find((i) => !i.done && i.boxes > 0 && live.labelled.includes(i.name))?.name ?? live.labelled[0]);
+            liveSession.dismiss();
+          }}
+        />
+      )}
       <div className="relative flex min-h-0 flex-1">
         {listOpen && images && images.length > 0 && (
           <ImageList
             images={images}
             current={wanted}
-            openOnly={openOnly}
-            onOpenOnly={setOpenOnly}
+            filter={filter}
+            onFilter={setFilter}
             onPick={goTo}
             onAdd={() => filePicker.current?.click()}
           />
@@ -275,6 +363,7 @@ export function Annotator({ projectId }: { projectId: string }) {
             <Canvas
               key={doc.name}
               ref={canvas}
+              mouse={mouse}
               src={imagesApi.fileUrl(projectId, doc.name)}
               image={doc}
               boxes={boxes}
@@ -321,6 +410,7 @@ export function Annotator({ projectId }: { projectId: string }) {
             nameField={nameField}
             onPick={pick}
             onAdd={addGroup}
+            onAssign={(g, key) => void assignKey(g, key)}
             onUpdate={(g) => change((all) => all.map((o) => (o.id === g.id ? g : o)))}
             onRemove={removeGroup}
             onCancel={() => setWaiting(null)}
@@ -358,6 +448,14 @@ export function Annotator({ projectId }: { projectId: string }) {
         }}
       />
       {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog === "live" && images && (
+        <LiveDialog
+          waiting={images.filter((i) => !i.done && !i.boxes).length}
+          groups={groups.map((g) => g.name)}
+          onStart={async (mode, limit) => (await store.flushAll()).length === 0 && liveSession.start(mode, limit)}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === "export" && images && (
         <ExportDialog projectId={projectId} store={store} remaining={images.filter((i) => !i.done).length} onClose={() => setDialog(null)} />
       )}

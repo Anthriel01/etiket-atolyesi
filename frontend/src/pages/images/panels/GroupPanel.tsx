@@ -3,6 +3,7 @@ import { useState, type RefObject } from "react";
 import { findByName, nextColor } from "../model/groups";
 import type { Group } from "../model/types";
 import { GroupEditor } from "./GroupEditor";
+import { KeySlot } from "./KeySlot";
 
 /** Groups double as the brush: the marked one gets new boxes, or the selected box changes to it. */
 export function GroupPanel(props: {
@@ -14,6 +15,7 @@ export function GroupPanel(props: {
   nameField: RefObject<HTMLInputElement | null>;
   onPick: (group: Group) => void;
   onAdd: (name: string, color: string) => Promise<boolean>;
+  onAssign: (group: Group, key: string) => void;
   onUpdate: (group: Group) => Promise<boolean>;
   onRemove: (group: Group) => Promise<boolean>;
   onCancel: () => void;
@@ -71,11 +73,14 @@ export function GroupPanel(props: {
                 {props.counts.has(g.id) && <span className="text-[13px] text-muted">{props.counts.get(g.id)}</span>}
                 {i < 9 && <kbd className="ml-auto">{i + 1}</kbd>}
               </button>
+              <span className="ml-1.5">
+                <KeySlot group={g} onAssign={(key) => props.onAssign(g, key)} />
+              </span>
               <button
                 aria-label={`${g.name} grubunu düzenle`}
-                title="Adını ya da rengini değiştir"
+                title="Adını, rengini ya da hazır kutu boyutunu değiştir"
                 onClick={() => setEditing(g.id)}
-                className="grid size-9 shrink-0 place-items-center rounded-md text-muted opacity-0 group-hover:opacity-100 hover:text-text focus-visible:opacity-100"
+                className="grid h-9 w-7 shrink-0 place-items-center rounded-md text-muted opacity-0 group-hover:opacity-100 hover:text-text focus-visible:opacity-100"
               >
                 <Pencil size={15} />
               </button>

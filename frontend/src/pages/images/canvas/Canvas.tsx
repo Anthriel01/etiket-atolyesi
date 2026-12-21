@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type PointerEvent, type Ref } from "react";
+import { useImperativeHandle, useRef, useState, type PointerEvent, type Ref, type RefObject } from "react";
 import {
   between, bigEnough, boxesAt, handleAt, HANDLE_CURSOR, moved, resized, reveal, toImage, toScreen, zoomToRect, type Handle,
 } from "../model/geometry";
@@ -13,6 +13,8 @@ export type CanvasHandle = {
   zoom(factor: number): void;
   zoomTo(rect: Rect): void;
   reveal(rect: Rect): void;
+  /** Where the mouse is on the image (0..1), or null when it is not over the image. */
+  pointer(): Point | null;
   /** Drops the drag in progress. False when there was none. */
   cancel(): boolean;
 };
@@ -37,6 +39,8 @@ const TAG_WIDTH = 40;
  */
 export function Canvas(props: {
   ref?: Ref<CanvasHandle>;
+  /** Last mouse position over the canvas. Owned by the page, because the canvas is rebuilt per image. */
+  mouse: RefObject<Point | null>;
   src: string;
   image: Size;
   boxes: Box[];
@@ -62,6 +66,7 @@ export function Canvas(props: {
     draftNow.current = next;
     paintDraft(next);
   };
+  const mouse = props.mouse;
   const [cursor, setCursor] = useState("crosshair");
   const lineX = useRef<HTMLDivElement>(null);
   const lineY = useRef<HTMLDivElement>(null);
@@ -78,6 +83,11 @@ export function Canvas(props: {
     zoom: (factor) => zoom(factor),
     zoomTo: (rect) => change((_, p) => zoomToRect(rect, image, p)),
     reveal: (rect) => change((v, p) => reveal(v, rect, image, p)),
+    pointer: () => {
+      if (!mouse.current || !view || gesture.current) return null;
+      const p = toImage(mouse.current, view, image);
+      return p.x >= 0 && p.y >= 0 && p.x <= 1 && p.y <= 1 ? p : null;
+    },
     cancel,
   }));
 
@@ -139,6 +149,7 @@ export function Canvas(props: {
   const move = (e: PointerEvent) => {
     if (!view) return;
     const at = local(e);
+    mouse.current = at;
     const g = gesture.current;
     if (!g) return hover(at, e.shiftKey);
     if (g.kind === "pan") {
@@ -202,6 +213,7 @@ export function Canvas(props: {
       onPointerUp={up}
       onPointerCancel={cancel}
       onPointerLeave={() => {
+        mouse.current = null;
         crosshair(null);
         if (!gesture.current && hoverId) onHover(null);
       }}

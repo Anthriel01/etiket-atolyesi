@@ -1,8 +1,6 @@
-import uuid
 from typing import Protocol
 
 from app.domain.errors import Conflict, InvalidInput
-from app.domain.images import Box, ImageLabels
 from app.services.audio import AudioService
 from app.services.images import ImageService
 
@@ -41,27 +39,11 @@ class BoxSuggestions:
         boxes = payload.get("boxes")
         if not isinstance(boxes, list) or not boxes:
             raise InvalidInput("Öneride kutu yok.")
-        self._build(target_id, boxes)
+        self._images.named_boxes(target_id, boxes)
         return {"boxes": boxes}
 
     def apply(self, target_id: str, key: str, payload: dict, author: str) -> None:
-        labels = self._images.get_image(target_id, key)["labels"]
-        boxes = (*(Box(**b) for b in labels["boxes"]), *self._build(target_id, payload["boxes"]))
-        self._images.save_image(target_id, key, ImageLabels(boxes, labels["done"], labels["revision"]))
-
-    def _build(self, target_id: str, boxes: list) -> list[Box]:
-        groups = {g["name"].casefold(): g["id"] for g in self._images.get_groups(target_id)}
-        out = []
-        for b in boxes:
-            try:
-                name, sides = str(b["group"]), [float(b[k]) for k in ("x", "y", "w", "h")]
-            except (KeyError, TypeError, ValueError):
-                raise InvalidInput("Kutu group, x, y, w, h alanlarını taşımalı.") from None
-            if name.casefold() not in groups:
-                raise InvalidInput(f"“{name}” adında bir grup yok.")
-            out.append(Box(uuid.uuid4().hex[:12], groups[name.casefold()], *sides))
-        self._images.check_boxes(target_id, out)
-        return out
+        self._images.add_named_boxes(target_id, key, payload["boxes"])
 
 
 class SuggestionService:

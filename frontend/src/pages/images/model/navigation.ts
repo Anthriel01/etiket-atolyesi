@@ -1,10 +1,16 @@
 import type { ImageItem } from "./types";
 
-/** Next image in a direction. With `openOnly`, images already marked done are skipped. */
-export function neighbour(images: ImageItem[], current: string, step: 1 | -1, openOnly: boolean): string | null {
+/** "review": has boxes but is not marked done yet, such as images an agent labelled. */
+export type Filter = "all" | "open" | "review";
+
+export const passes = (i: ImageItem, filter: Filter) =>
+  filter === "all" || (!i.done && (filter === "open" || i.boxes > 0));
+
+/** Next image in a direction that passes the filter. */
+export function neighbour(images: ImageItem[], current: string, step: 1 | -1, filter: Filter): string | null {
   const from = images.findIndex((i) => i.name === current);
   for (let i = from + step; i >= 0 && i < images.length; i += step) {
-    if (!openOnly || !images[i].done) return images[i].name;
+    if (passes(images[i], filter)) return images[i].name;
   }
   return null;
 }

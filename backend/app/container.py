@@ -18,11 +18,12 @@ from app.adapters.database import (
 )
 from app.adapters.images.exporters import CocoExporter, YoloExporter
 from app.adapters.images.folder_store import FolderImageStore
-from app.api import audio, files, images, suggestions
+from app.api import audio, files, images, live, suggestions
 from app.config import Config
 from app.services.audio import AudioService
 from app.services.files import FileBrowser
 from app.services.images import ImageService
+from app.services.live import LiveService
 from app.services.suggestions import BoxSuggestions, SuggestionService, TranscriptSuggestions
 
 
@@ -59,6 +60,7 @@ def build(config: Config) -> Parts:
             audio.build_router(audio_service),
             images.build_router(image_service),
             suggestions.build_router(suggestion_service),
+            live.build_router(LiveService(image_service)),
         ],
         close=db.close,
     )

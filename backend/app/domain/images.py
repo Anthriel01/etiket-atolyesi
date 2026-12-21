@@ -6,6 +6,9 @@ class Group:
     id: str
     name: str
     color: str  # "#rrggbb"
+    key: str = ""  # pressing it drops a ready box under the mouse
+    w: float | None = None  # size of that box as a share of the image; None: the last one drawn
+    h: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

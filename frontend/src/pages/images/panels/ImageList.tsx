@@ -1,24 +1,31 @@
 import { Check, ImagePlus } from "lucide-react";
 import { memo, useEffect, useRef } from "react";
 import { Progress } from "@/ui/Progress";
+import { passes, type Filter } from "../model/navigation";
 import type { ImageItem } from "../model/types";
+
+const FILTERS: [Filter, string, string][] = [
+  ["all", "Hepsi", "Bütün görseller"],
+  ["open", "Kalan", "Tamam işareti olmayanlar"],
+  ["review", "Kontrol", "Kutusu olan ama tamam işareti olmayanlar, ör. ajanın etiketledikleri"],
+];
 
 export function ImageList(props: {
   images: ImageItem[];
   current: string | null;
-  openOnly: boolean;
-  onOpenOnly: (on: boolean) => void;
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
   onPick: (name: string) => void;
   onAdd: () => void;
 }) {
-  const { images, current, openOnly, onPick } = props;
+  const { images, current, filter, onPick } = props;
   const list = useRef<HTMLUListElement>(null);
   const done = images.filter((i) => i.done).length;
-  const shown = openOnly ? images.filter((i) => !i.done || i.name === current) : images;
+  const shown = images.filter((i) => passes(i, filter) || i.name === current);
 
   useEffect(() => {
     list.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" });
-  }, [current, openOnly]);
+  }, [current, filter]);
 
   return (
     <aside aria-label="Görseller" className="flex w-56 shrink-0 flex-col border-r border-line">
@@ -32,15 +39,16 @@ export function ImageList(props: {
           </button>
         </div>
         <Progress done={done} total={images.length} />
-        <div className="grid grid-cols-2 rounded-md border border-line p-0.5 text-[13px]">
-          {[false, true].map((only) => (
+        <div className="grid grid-cols-3 rounded-md border border-line p-0.5 text-[13px]">
+          {FILTERS.map(([value, label, hint]) => (
             <button
-              key={String(only)}
-              aria-pressed={openOnly === only}
-              onClick={() => props.onOpenOnly(only)}
+              key={value}
+              title={hint}
+              aria-pressed={filter === value}
+              onClick={() => props.onFilter(value)}
               className="h-7 rounded-md text-muted aria-pressed:bg-raised aria-pressed:text-text"
             >
-              {only ? "Kalanlar" : "Hepsi"}
+              {label}
             </button>
           ))}
         </div>

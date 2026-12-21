@@ -20,6 +20,6 @@ export function inkOn(color: string): string {
   return light > 120 ? "#000" : "#fff";
 }
 
-export const UNKNOWN: Group = { id: "", name: "Grupsuz", color: "#97928a" };
+export const UNKNOWN: Group = { id: "", name: "Grupsuz", color: "#97928a", key: "", w: null, h: null };
 
 export const groupOf = (groups: Group[], id: string) => groups.find((g) => g.id === id) ?? UNKNOWN;

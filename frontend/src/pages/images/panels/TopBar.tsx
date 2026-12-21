@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, FolderOutput, Keyboard, Maximize, PanelLeft, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Bot, ChevronLeft, ChevronRight, CopyPlus, FolderOutput, Keyboard, Maximize, PanelLeft, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function TopBar(props: {
@@ -12,6 +12,9 @@ export function TopBar(props: {
   onStep: (step: 1 | -1) => void;
   onZoom: (factor: number) => void;
   onFit: () => void;
+  onCopy: () => void;
+  onLive: () => void;
+  liveOn: boolean;
   onExport: () => void;
   onHelp: () => void;
 }) {
@@ -28,13 +31,13 @@ export function TopBar(props: {
       <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
         {name && (
           <>
-            <Tool label="Önceki (A)" onClick={() => props.onStep(-1)}>
+            <Tool label="Önceki (←)" onClick={() => props.onStep(-1)}>
               <ChevronLeft size={20} />
             </Tool>
             <span className="shrink-0 px-1">
               {props.position} <span className="text-muted">/ {props.total}</span>
             </span>
-            <Tool label="Sonraki (D)" onClick={() => props.onStep(1)}>
+            <Tool label="Sonraki (→)" onClick={() => props.onStep(1)}>
               <ChevronRight size={20} />
             </Tool>
             <span className="truncate pl-1 text-[14px] text-muted" title={name}>
@@ -45,6 +48,9 @@ export function TopBar(props: {
       </div>
       {props.status}
       <div className="ml-2 flex">
+        <Tool label="Önceki görselin kutularını kopyala (C)" onClick={props.onCopy}>
+          <CopyPlus size={17} />
+        </Tool>
         <Tool label="Uzaklaştır (−)" onClick={() => props.onZoom(1 / 1.4)}>
           <ZoomOut size={18} />
         </Tool>
@@ -58,6 +64,9 @@ export function TopBar(props: {
           <Keyboard size={18} />
         </Tool>
       </div>
+      <button className="btn ml-1" disabled={props.liveOn} onClick={props.onLive}>
+        <Bot size={17} /> Ajanla etiketle
+      </button>
       <button className="btn ml-1" onClick={props.onExport}>
         <FolderOutput size={16} /> Dışa aktar
       </button>
