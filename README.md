@@ -40,6 +40,18 @@ Veride kelime zamanları (`words` ya da `segments`) varsa vurgu gerçektir. Yoks
 
 Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte taşınır. Dışa aktarılanlar `disa-aktarim/yolo` ve `disa-aktarim/coco` altına yazılır. YOLO çıktısında `val`, `train` ile aynı klasördür: gerçek başarıyı ölçmek için ayrı bir doğrulama seti ayır.
 
+### Kısayollar
+
+| Tuş | İş |
+|---|---|
+| Sürükle | kutu çizer (Shift ile başka kutunun üstünde de) |
+| 1-9, G | grup seçer (kutu seçiliyse grubunu değiştirir), yeni grup |
+| Enter | tamam işaretler, sonrakine geçer |
+| A / D ya da oklar | önceki, sonraki görsel |
+| Tekerlek, Boşluk+sürükle, F | yakınlaştırır, kaydırır, sığdırır |
+| Del, Ctrl+Z, Ctrl+Shift+Z | siler, geri alır, yineler |
+| ? | tüm kısayollar |
+
 ## Ajan bağlama
 
 Uygulama açıkken:

@@ -49,7 +49,7 @@ export function SuggestionsPage() {
                 <span className="text-text">{s.author}</span>
                 <a
                   className="min-w-0 truncate underline decoration-line underline-offset-4 hover:text-text"
-                  href={`#/${s.kind === "boxes" ? "gorsel" : "ses"}/${s.target_id}`}
+                  href={s.kind === "boxes" ? `#/gorsel/${s.target_id}/${encodeURIComponent(s.key)}` : `#/ses/${s.target_id}`}
                 >
                   {s.key}
                 </a>
