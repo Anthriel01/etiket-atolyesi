@@ -45,6 +45,8 @@ Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte 
 | Tuş | İş |
 |---|---|
 | Sürükle | kutu çizer (Shift ile başka kutunun üstünde de) |
+| Gruba atadığın tuş | imlecin yerine o gruptan hazır kutu koyar (tuşu grup adının yanındaki kutucuktan ata) |
+| C | önceki görselin kutularını kopyalar |
 | 1-9, G | grup seçer (kutu seçiliyse grubunu değiştirir), yeni grup |
 | Enter | tamam işaretler, sonrakine geçer |
 | A / D ya da oklar | önceki, sonraki görsel |
@@ -52,9 +54,20 @@ Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte 
 | Del, Ctrl+Z, Ctrl+Shift+Z | siler, geri alır, yineler |
 | ? | tüm kısayollar |
 
+## Ajanla canlı etiketleme
+
+Ajan, görselleri senin ekranında etiketler: görsel açılır, kutular gözünün önünde belirir.
+
+1. Görsel ekranında **Ajanla etiketle** düğmesine bas ve modu seç.
+   - **Otomatik:** verdiğin sayıda görseli ya da sen durdurana kadar arka arkaya etiketler. Bitince **Kontrole başla** ile hepsinden geçersin.
+   - **Tek tek:** bir görseli etiketler ve bekler. Kontrol edip `Enter`'a basınca sıradakine geçer.
+2. Çıkan metni kopyalayıp kullandığın ajana (Claude Code, Codex, agy...) yapıştır.
+
+Ajan yalnız sen oturum açıkken, yalnız o projeye ve yalnız sırası gelen görsele yazabilir. Kutusu olan ya da tamam işaretli görsellere dokunmaz, hiçbir görseli kendisi tamam işaretlemez. **Durdur** dediğin an yazamaz. MCP ile bağlanan ajanlar komut satırından belirgin biçimde hızlıdır.
+
 ## Ajan bağlama
 
-Uygulama açıkken:
+Canlı oturum dışında ajanlar yalnız öneri gönderir. Uygulama açıkken:
 
 ```bash
 # Komut satırı (JSON çıktı)

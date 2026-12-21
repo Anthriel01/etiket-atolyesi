@@ -29,13 +29,20 @@ GET    /api/images/projects               [{id,path,label,total,done,boxes,error
 POST   /api/images/projects {path,label}  klasör yoksa oluşturur
 DELETE /api/images/projects/{id}          yalnız listeden çıkarır
 GET    /api/images/projects/{id}/images   [{name,done,boxes}]        (boxes: sayı)
-GET    /api/images/projects/{id}/groups   [{id,name,color}]
-PUT    /api/images/projects/{id}/groups   [{id,name,color}]          kullanılan grup silinirse 409
+GET    /api/images/projects/{id}/groups   [{id,name,color,key,w,h}]   key: kutu koyan tuş; w,h: hazır kutu oranı ya da null
+PUT    /api/images/projects/{id}/groups   [{id,name,color,key,w,h}]   kullanılan grup silinirse 409
 GET    /api/images/projects/{id}/image?name=    {name,width,height,labels:{boxes:[{id,group_id,x,y,w,h}],done,revision}}
 PUT    /api/images/projects/{id}/image?name=    {boxes,done,revision}   eski revision -> 409; yanıt yeni labels
 GET    /api/images/projects/{id}/file?name=     görüntü dosyası
 POST   /api/images/projects/{id}/upload         multipart files[] -> [{name}]
 POST   /api/images/projects/{id}/export {format:"yolo"|"coco"}   {folder,images}
+
+GET    /api/live                          null | {project_id,mode,limit,phase,author,current,last,placed,labelled,empty,left,silent}
+POST   /api/live {project_id,mode:"auto"|"step",limit?}      kullanıcı başlatır
+POST   /api/live/next | /stop             kullanıcı: sıradaki, durdur
+GET    /api/live/prompt                   ajana yapıştırılacak metin
+POST   /api/live/claim {author,wait}      ajan: {state:"image",name,groups,...} | {state:"wait"} | {state:"finished"}
+POST   /api/live/place {name,boxes:[{group,x,y,w,h}]}        ajan: yalnız sırası gelen görsele, yalnız oturum açıkken
 
 GET    /api/suggestions?kind&target_id&key&status=open
 POST   /api/suggestions {kind:"transcript"|"boxes",target_id,key,payload,author,note}

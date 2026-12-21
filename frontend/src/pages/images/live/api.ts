@@ -11,6 +11,8 @@ export type LiveState = {
   author: string | null;
   current: string | null;
   last: string | null;
+  /** Boxes the agent put on `last`. */
+  placed: number;
   labelled: string[];
   /** Images where the agent found nothing. */
   empty: number;

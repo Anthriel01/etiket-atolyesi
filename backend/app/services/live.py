@@ -21,6 +21,7 @@ class Session:
     author: str | None = None  # None until an agent joins
     current: str | None = None  # handed to the agent, boxes not back yet
     last: str | None = None  # boxes just arrived
+    placed: int = 0  # how many boxes `last` got
     labelled: list[str] = field(default_factory=list)
     empty: int = 0
     ready_at: float = 0.0
@@ -115,7 +116,7 @@ class LiveService:
             else:
                 s.empty += 1
             s.labelled.append(name)
-            s.current, s.last = None, name
+            s.current, s.last, s.placed = None, name, len(boxes)
             s.ready_at = self._clock() + self._pause
             if s.mode == "step":
                 s.phase = "review"
@@ -159,7 +160,7 @@ class LiveService:
     def _view(self, s: Session) -> dict:
         return {
             "project_id": s.project_id, "mode": s.mode, "limit": s.limit, "phase": s.phase,
-            "author": s.author, "current": s.current, "last": s.last, "labelled": list(s.labelled),
+            "author": s.author, "current": s.current, "last": s.last, "placed": s.placed, "labelled": list(s.labelled),
             "empty": s.empty, "left": len(s.queue) + bool(s.current),
             "silent": round(self._clock() - s.seen) if s.seen else None,
         }

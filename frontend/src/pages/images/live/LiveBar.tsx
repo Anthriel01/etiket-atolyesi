@@ -2,7 +2,8 @@ import { Copy, Square } from "lucide-react";
 import { isActive, type LiveState } from "./api";
 import { copyPrompt } from "./copyPrompt";
 
-const QUIET_AFTER = 60;
+/** Some agents need over a minute for one image. */
+const QUIET_AFTER = 150;
 
 export function LiveBar(props: { live: LiveState; onNext: () => void; onStop: () => void; onReview: () => void; onClose: () => void }) {
   const { live } = props;
@@ -60,7 +61,9 @@ function message(s: LiveState): string {
     const none = s.empty ? ` ${s.empty} görselde nesne bulamadı.` : "";
     return `${head}: ${s.labelled.length} görsele bakıldı.${none}`;
   }
-  if (!s.author) return "Ajan bekleniyor. Metni kopyalayıp kullandığın ajana yapıştır.";
-  if (s.phase === "review") return `${s.author} ${s.last} görselini bitirdi. Kontrol et, gerekirse düzelt.`;
+  if (!s.author) return "Ajan bekleniyor. Metni kopyalayıp kullandığın ajana yapıştır, bağlanması bir dakikayı bulabilir.";
+  if (s.phase === "review") return s.placed
+      ? `${s.author} ${s.last} görseline ${s.placed} kutu koydu. Kontrol et, gerekirse düzelt.`
+      : `${s.author} ${s.last} görselinde nesne bulamadı. Varsa sen çiz.`;
   return s.current ? `${s.author} bakıyor: ${s.current}` : `${s.author} sıradakine geçiyor`;
 }
