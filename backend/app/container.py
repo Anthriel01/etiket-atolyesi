@@ -1,0 +1,64 @@
+"""The only place that knows which concrete parts the app is made of."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from fastapi import APIRouter
+
+from app.adapters.audio.folder import FolderProvider
+from app.adapters.audio.parquet import ParquetProvider
+from app.adapters.audio.peaks import FfmpegPeaks, playable
+from app.adapters.audio.tar import TarProvider
+from app.adapters.database import (
+    AudioSourceRepo,
+    Database,
+    ImageProjectRepo,
+    ReviewRepo,
+    SuggestionRepo,
+)
+from app.adapters.images.exporters import CocoExporter, YoloExporter
+from app.adapters.images.folder_store import FolderImageStore
+from app.api import audio, files, images, suggestions
+from app.config import Config
+from app.services.audio import AudioService
+from app.services.files import FileBrowser
+from app.services.images import ImageService
+from app.services.suggestions import BoxSuggestions, SuggestionService, TranscriptSuggestions
+
+
+@dataclass
+class Parts:
+    routers: list[APIRouter]
+    close: Callable[[], None]
+
+
+def build(config: Config) -> Parts:
+    for name in ("ses", "gorsel"):
+        (config.drop / name).mkdir(parents=True, exist_ok=True)
+    db = Database(config.data / "atolye.db")
+
+    audio_service = AudioService(
+        AudioSourceRepo(db),
+        ReviewRepo(db),
+        # A new audio format is one more provider here.
+        [FolderProvider(), ParquetProvider(), TarProvider()],
+        FfmpegPeaks(),
+        playable,
+        config.data / "cache",
+    )
+    # A new export format is one more exporter here.
+    image_service = ImageService(ImageProjectRepo(db), FolderImageStore, [YoloExporter(), CocoExporter()])
+    suggestion_service = SuggestionService(
+        SuggestionRepo(db),
+        {"transcript": TranscriptSuggestions(audio_service), "boxes": BoxSuggestions(image_service)},
+    )
+    browser = FileBrowser([config.drop / "ses", config.drop / "gorsel"])
+    return Parts(
+        routers=[
+            files.build_router(browser),
+            audio.build_router(audio_service),
+            images.build_router(image_service),
+            suggestions.build_router(suggestion_service),
+        ],
+        close=db.close,
+    )

@@ -1,0 +1,34 @@
+# images (assets/ exempt)
+*.png
+!assets/**/*.png
+# secrets
+.env*
+*.key
+*.pem
+secrets.*
+*credential*
+*.local.json
+# personal data, datasets, backups
+veri/
+data/
+*.db
+*.db-*
+*.sqlite
+*.parquet
+*.tar.gz
+*.tgz
+*.wav
+*.flac
+*.mp3
+.etiket-yedek/
+# general
+node_modules/
+__pycache__/
+.venv/
+dist/
+build/
+*.log
+.pytest_cache/
+.vite/
+*.tsbuildinfo
+backend/app/static/

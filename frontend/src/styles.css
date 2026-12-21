@@ -1,0 +1,104 @@
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --color-ground: #000000;
+  --color-surface: #0f0f0e;
+  --color-raised: #1a1917;
+  --color-line: #262522;
+  --color-text: #d8d4ca;
+  --color-muted: #97928a;
+  --color-pen: #d8bd6a;
+  --color-done: #8fb58a;
+  --color-flag: #d08770;
+  --radius-md: 8px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--color-ground);
+    color: var(--color-text);
+    font-size: 15px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pen);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #3a3834 transparent;
+  }
+  ::selection {
+    background: #d8bd6a55;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-line bg-surface px-3 text-text select-none;
+    transition:
+      transform 120ms var(--ease-out),
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    @apply cursor-default opacity-40;
+  }
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      @apply bg-raised;
+    }
+  }
+  .btn-main {
+    @apply border-pen bg-pen font-semibold text-black;
+  }
+  @media (hover: hover) {
+    .btn-main:hover:not(:disabled) {
+      background: #e4cb7e;
+    }
+  }
+  .btn-quiet {
+    @apply border-transparent bg-transparent text-muted;
+  }
+  .btn-icon {
+    @apply w-9 px-0;
+  }
+  .field {
+    @apply h-9 w-full min-w-0 rounded-md border border-line bg-surface px-3 text-text placeholder:text-muted;
+  }
+  .field:focus {
+    @apply border-pen;
+    outline: none;
+  }
+  kbd {
+    @apply rounded border border-current px-1 text-[11px] leading-4 opacity-60;
+    font-family: inherit;
+  }
+}
+
+dialog::backdrop {
+  background: #000000b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}

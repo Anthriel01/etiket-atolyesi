@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pyarrow
+numpy
+pillow
+python-multipart
+mcp
+httpx
+pytest
