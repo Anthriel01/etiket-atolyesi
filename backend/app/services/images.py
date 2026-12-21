@@ -10,7 +10,7 @@ from app.domain.images import Box, Group, ImageLabels
 from app.ports.images import ImageStore, LabelExporter
 
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-_MIN_BOX_SIZE = 0.001
+_MIN_BOX_SIZE = 1e-5  # a distant drone in a large photo is only a few pixels
 _EDGE_EPS = 1e-6
 
 

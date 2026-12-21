@@ -139,7 +139,7 @@ def test_groups_boxes_and_revision_conflict(tmp_path: Path):
         service.save_image(
             pid,
             "a.png",
-            ImageLabels(boxes=(Box("b2", "g1", 0.1, 0.1, 0.0001, 0.2),), revision=2),
+            ImageLabels(boxes=(Box("b2", "g1", 0.1, 0.1, 1e-6, 0.2),), revision=2),
         )
 
 
