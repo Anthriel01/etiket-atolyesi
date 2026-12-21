@@ -45,7 +45,7 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
     },
     [patch, refreshSource],
   );
-  const { record, draft, state, error, edit, save, revert } = useRecord(source.id, key, onSaved);
+  const { record, draft, state, error, edit, save, revert, refresh } = useRecord(source.id, key, onSaved);
 
   useEffect(() => {
     if (key === null && items?.length) setKey((items.find((i) => i.status === "open") ?? items[0]).key);
@@ -125,7 +125,7 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
       const { applied } = await http.post<{ applied: number }>(url(`/audio/sources/${source.id}/apply`));
       toast.success(`${applied} düzeltme dosyaya yazıldı.`);
       list.reload();
-      await refreshSource();
+      await Promise.all([refresh(), refreshSource()]);
     } catch (e) {
       toast.error(errorText(e), { duration: 10000 });
     } finally {
@@ -138,6 +138,7 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
       await save();
       onSource(await http.post<Source>(url(`/audio/sources/${source.id}/reload`)));
       list.reload();
+      await refresh();
     } catch (e) {
       toast.error(errorText(e));
     }

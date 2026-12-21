@@ -177,7 +177,7 @@ class FolderProvider:
                 continue
             if tracks.names:
                 layout = tracks.layout
-                result.append(Candidate(self.kind, str(table), table.name, len(tracks.names),
+                result.append(Candidate(self.kind, str(table), f"{table.parent.name}/{table.name}", len(tracks.names),
                                         layout.text_fields, layout.text_field))
         txt = {p.with_suffix("") for p in files if p.suffix.lower() == ".txt"}
         if audio and (not result or path.is_dir() and any(p.with_suffix("") in txt for p in audio)):

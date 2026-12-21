@@ -92,6 +92,14 @@ export function useRecord(sourceId: string, key: string | null, onSaved: (r: Aud
     setState(text === live.current.base ? "clean" : "dirty");
   }, []);
 
+  /** Re-reads the open record after its file changed, unless the user is already typing again. */
+  const refresh = useCallback(async () => {
+    const k = live.current.key;
+    if (k === null) return;
+    const r = await http.get<AudioRecord>(url(`/audio/sources/${sourceId}/record`, { key: k }));
+    if (live.current.key === k && live.current.draft === live.current.base) show(r);
+  }, [sourceId, show]);
+
   const revert = useCallback(async () => {
     const k = live.current.key;
     if (k === null) return;
@@ -105,5 +113,5 @@ export function useRecord(sourceId: string, key: string | null, onSaved: (r: Aud
     }
   }, [sourceId, show]);
 
-  return { record, draft, state, error, edit, save, revert };
+  return { record, draft, state, error, edit, save, revert, refresh };
 }

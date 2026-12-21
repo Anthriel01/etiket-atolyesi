@@ -36,7 +36,10 @@ export function RecordList(props: {
     return () => watch.disconnect();
   }, [items?.length]);
 
-  useEffect(() => active.current?.scrollIntoView({ block: "nearest" }), [selected, items === null]);
+  // Braces matter: recent Chrome returns a promise here, which React would call as a cleanup.
+  useEffect(() => {
+    active.current?.scrollIntoView({ block: "nearest" });
+  }, [selected, items === null]);
 
   return (
     <aside className="flex w-[300px] shrink-0 flex-col border-r border-line">

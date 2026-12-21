@@ -1,6 +1,7 @@
 import { AudioLines, Inbox, SquareDashedMousePointer } from "lucide-react";
 import { Toaster } from "sonner";
 import { useRoute } from "@/lib/route";
+import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { AudioPage } from "@/pages/audio/AudioPage";
 import { ImagesPage } from "@/pages/images/ImagesPage";
 import { SuggestionsPage } from "@/pages/suggestions/SuggestionsPage";
@@ -30,7 +31,9 @@ export function App() {
           </a>
         ))}
       </nav>
-      <main className="min-w-0 flex-1">{current.page(id)}</main>
+      <main className="min-w-0 flex-1">
+        <ErrorBoundary key={`${current.id}/${id ?? ""}`}>{current.page(id)}</ErrorBoundary>
+      </main>
       <Toaster theme="dark" position="bottom-left" toastOptions={{ style: { background: "#1a1917", border: "1px solid #262522", color: "#d8d4ca", fontFamily: "inherit" } }} />
     </div>
   );
