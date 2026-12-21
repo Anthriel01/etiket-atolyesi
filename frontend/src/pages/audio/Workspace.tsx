@@ -198,6 +198,7 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
           items={items}
           total={list.total}
           hasBefore={list.start > 0}
+          loads={list.loads}
           error={list.error}
           selected={key}
           status={status}

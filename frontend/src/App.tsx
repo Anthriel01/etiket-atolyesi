@@ -34,7 +34,7 @@ export function App() {
       <main className="min-w-0 flex-1">
         <ErrorBoundary key={`${current.id}/${id ?? ""}`}>{current.page(id)}</ErrorBoundary>
       </main>
-      <Toaster theme="dark" position="bottom-left" toastOptions={{ style: { background: "#1a1917", border: "1px solid #262522", color: "#d8d4ca", fontFamily: "inherit" } }} />
+      <Toaster theme="dark" position="bottom-left" toastOptions={{ actionButtonStyle: { background: "#d8bd6a", color: "#000" }, style: { background: "#1a1917", border: "1px solid #262522", color: "#d8d4ca", fontFamily: "inherit" } }} />
     </div>
   );
 }

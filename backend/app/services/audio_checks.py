@@ -42,7 +42,7 @@ class SpeedRule:
     def run(self, records: list[AudioRecord]) -> Finding:
         found = Finding(
             "speed", "Metin ile süre uyuşmuyor",
-            "Bu kaynağın normal konuşma hızına göre metin çok kısa ya da çok uzun. Eksik ya da fazla yazılmış olabilir.",
+            "Bu kaynağın normal konuşma hızına göre metin çok kısa ya da çok uzun. Eksik ya da fazla yazılmış olabilir; uzun duraklamalı okuma da olabilir, dinleyip karar ver.",
         )
         paces = [
             (r, len(re.sub(r"\s", "", r.text)) / r.duration)

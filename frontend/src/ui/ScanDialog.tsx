@@ -35,7 +35,7 @@ export function ScanDialog(props: { load: (s: AbortSignal) => Promise<Finding[]>
                   className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left hover:bg-raised"
                   onClick={() => onPick(item.key)}
                 >
-                  <span className="w-44 shrink-0 truncate" title={item.label}>
+                  <span className="w-64 shrink-0 truncate" title={item.label}>
                     {item.label}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[14px] text-muted" title={item.detail}>

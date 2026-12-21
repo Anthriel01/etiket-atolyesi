@@ -34,11 +34,22 @@ Veride kelime zamanları (`words` ya da `segments`) varsa vurgu gerçektir. Yoks
 | Ctrl+Enter | tamam işaretle, sonrakine geç |
 | Alt+↑ / Alt+↓ | önceki, sonraki kayıt |
 | Alt+X | sorunlu işaretle |
+| Dalga formunda sürükle, Alt+L | seçtiğin bölümü ya da son 3 saniyeyi döngüde çalar (Esc kapatır) |
 | Ctrl+tık | o kelimeden çal |
 
 ## Görsel etiketler
 
-Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte taşınır. Dışa aktarılanlar `disa-aktarim/yolo` ve `disa-aktarim/coco` altına yazılır. YOLO çıktısında `val`, `train` ile aynı klasördür: gerçek başarıyı ölçmek için ayrı bir doğrulama seti ayır.
+Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte taşınır. Dışa aktarılanlar `disa-aktarim/yolo` ve `disa-aktarim/coco` altına yazılır. 
+**Doğrulama ayrımı:** Dışa aktarırken "Videoya göre ayır" aynı videonun karelerini bölmez, böylece ölçülen başarı şişmez. Video, dosya adından anlaşılır: `goruntu-isleme` aracının `video_00012_00004500ms.jpg` biçimi ya da `video_0012.jpg` gibi numaralı adlar. Bir grup yalnız tek videoda varsa o video eğitimde kalır. "Ayırma" seçilirse YOLO dosyasında `val`, `train` ile aynı klasördür ve sonuç gerçek başarıyı göstermez.
+
+**Araları doldurma (V):** Etiketli iki kare arasındaki boş kareleri, kareler arasındaki gerçek zamana göre düz çizgide hesaplar. Nesne kıvrılıyorsa araya bir kare daha etiketle. Doldurulanlar tamam işaretlenmez, **Kontrol** süzgecinde onayını bekler.
+
+## Hata taraması
+
+Üst çubuktaki liste simgesi. Bulduğuna tıklayınca o kayda gider, hiçbir şeyi kendisi değiştirmez.
+
+- **Ses:** boş metin, süresiyle uyuşmayan metin, takılıp tekrar eden söz, beklenmeyen karakter, q/w/x geçen kelime, rakam, boşluk hatası.
+- **Görsel:** üst üste iki kutu, çok küçük ya da görseli kaplayan kutu, açılamayan dosya, kontrol edilmemiş kutular.
 
 ### Kısayollar
 
@@ -47,6 +58,7 @@ Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte 
 | Sürükle | kutu çizer (Shift ile başka kutunun üstünde de) |
 | Gruba atadığın tuş | imlecin yerine o gruptan hazır kutu koyar (tuşu grup adının yanındaki kutucuktan ata) |
 | C | önceki görselin kutularını kopyalar |
+| V | önceki etiketli kareyle bu karenin arasındaki boş kareleri doldurur |
 | 1-9, G | grup seçer (kutu seçiliyse grubunu değiştirir), yeni grup |
 | Enter | tamam işaretler, sonrakine geçer |
 | A / D ya da oklar | önceki, sonraki görsel |
@@ -106,6 +118,7 @@ cd frontend && npm run dev
 | Eklenecek şey | Nereye |
 |---|---|
 | Yeni ses biçimi | `adapters/audio/` içinde `DatasetProvider`, `container.py` içinde bir satır |
+| Yeni hata denetimi | `services/audio_checks.py` içinde `RULES` listesine bir kural |
 | Yeni dışa aktarma | `adapters/images/exporters.py` içinde `LabelExporter`, `container.py` içinde bir satır |
 | Yeni öneri türü | `services/suggestions.py` içinde `SuggestionKind`, `container.py` içinde bir satır |
 | Yeni sayfa | `frontend/src/pages/`, `App.tsx` içinde bir satır |

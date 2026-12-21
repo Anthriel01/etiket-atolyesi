@@ -23,6 +23,7 @@ GET    /api/audio/sources/{id}/audio?key=    ses (Range destekli)
 GET    /api/audio/sources/{id}/peaks?key=    {duration,rate,peaks}
 POST   /api/audio/sources/{id}/apply         {applied}
 POST   /api/audio/sources/{id}/revert?key=   dosyaya işlenmemiş düzeltmeyi bırakır, kaydı döner
+GET    /api/audio/sources/{id}/checks        görseldekiyle aynı biçim
 POST   /api/audio/sources/{id}/reload        dosyayı yeniden okur
 
 GET    /api/images/projects               [{id,path,label,total,done,boxes,error}]
@@ -35,7 +36,10 @@ GET    /api/images/projects/{id}/image?name=    {name,width,height,labels:{boxes
 PUT    /api/images/projects/{id}/image?name=    {boxes,done,revision}   eski revision -> 409; yanıt yeni labels
 GET    /api/images/projects/{id}/file?name=     görüntü dosyası
 POST   /api/images/projects/{id}/upload         multipart files[] -> [{name}]
-POST   /api/images/projects/{id}/export {format:"yolo"|"coco"}   {folder,images}
+GET    /api/images/projects/{id}/videos          [{video,images,usable}]  dosya adına göre
+POST   /api/images/projects/{id}/fill {end}      {start,images:[{name,revision}],objects,unmatched}  araları doldurur
+GET    /api/images/projects/{id}/checks          [{id,title,hint,total,items:[{key,label,detail}]}]
+POST   /api/images/projects/{id}/export {format:"yolo"|"coco",split:"none"|"video"|"mixed",share}   {folder,images,val,notes}
 
 GET    /api/live                          null | {project_id,mode,limit,phase,author,current,last,placed,labelled,empty,left,silent}
 POST   /api/live {project_id,mode:"auto"|"step",limit?}      kullanıcı başlatır

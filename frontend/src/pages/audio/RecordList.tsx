@@ -14,6 +14,7 @@ export function RecordList(props: {
   items: Item[] | null;
   total: number;
   hasBefore: boolean;
+  loads: number;
   error: string | null;
   selected: string | null;
   status: Status | "";
@@ -39,7 +40,7 @@ export function RecordList(props: {
   // Braces matter: recent Chrome returns a promise here, which React would call as a cleanup.
   useEffect(() => {
     active.current?.scrollIntoView({ block: "nearest" });
-  }, [selected, items === null]);
+  }, [selected, props.loads]);
 
   return (
     <aside className="flex w-[300px] shrink-0 flex-col border-r border-line">

@@ -14,6 +14,8 @@ export function useRecords(sourceId: string, status: Status | "", q: string, sta
   const [start, setStart] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
+  /** Grows each time the window is rebuilt, so the list can scroll back to the open record. */
+  const [loads, setLoads] = useState(0);
   const busy = useRef(false);
   const asked = useRef("");
 
@@ -33,6 +35,7 @@ export function useRecords(sourceId: string, status: Status | "", q: string, sta
         setTotal(p.total);
         setStart(first);
         setError(null);
+        setLoads((n) => n + 1);
       },
       (e) => asked.current === id && setError(errorText(e)),
     );
@@ -78,5 +81,5 @@ export function useRecords(sourceId: string, status: Status | "", q: string, sta
     setTurn((t) => t + 1);
   }, []);
 
-  return { items, total, start, error, grow, patch, reload, center };
+  return { items, total, start, loads, error, grow, patch, reload, center };
 }

@@ -9,7 +9,7 @@ import type { LabelStore } from "../data/LabelStore";
 
 const FORMATS: { id: ExportFormat; name: string; about: string }[] = [
   { id: "yolo", name: "YOLO", about: "Her görsel için bir .txt dosyası. Ultralytics ile eğitim için." },
-  { id: "coco", name: "COCO", about: "Bütün etiketler tek bir .json dosyasında. Detectron2, MMDetection için." },
+  { id: "coco", name: "COCO", about: "Etiketler tek .json dosyasında, ayırırsan eğitim ve doğrulama için birer tane. Detectron2, MMDetection için." },
 ];
 
 export function ExportDialog(props: { projectId: string; store: LabelStore; remaining: number; onClose: () => void }) {
