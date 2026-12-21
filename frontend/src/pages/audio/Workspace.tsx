@@ -1,9 +1,10 @@
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Pause, Play, RefreshCw, RotateCcw, RotateCw, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, ListChecks, Pause, Play, RefreshCw, Repeat, RotateCcw, RotateCw, Save, Undo2 } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorText, http, url } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
 import { Progress } from "@/ui/Progress";
+import { ScanDialog, type Finding } from "@/ui/ScanDialog";
 import { RecordList } from "./RecordList";
 import { clockText, timeline } from "./timing";
 import { TranscriptEditor } from "./TranscriptEditor";
@@ -15,6 +16,7 @@ import { Waveform } from "./Waveform";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SKIP = 2;
+const LOOP = 3;
 
 type Place = { key: string; index: number };
 const placeOf = (id: string): Place | null => JSON.parse(localStorage.getItem(`ses.yer.${id}`) ?? "null");
@@ -27,6 +29,7 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
   const q = useDeferredValue(query.trim());
   const [follow, setFollow] = useState(() => localStorage.getItem("ses.devam") !== "0");
   const [applying, setApplying] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
   const list = useRecords(source.id, status, q, place?.index ?? 0);
@@ -54,6 +57,16 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
   useEffect(() => {
     if (record) localStorage.setItem(`ses.yer.${source.id}`, JSON.stringify({ key: record.key, index: record.index }));
   }, [record, source.id]);
+
+  // A jump from the scan can land outside the loaded part of the list.
+  const centered = useRef<string | null>(null);
+  const { center } = list;
+  useEffect(() => {
+    if (!record || !items || status || q || centered.current === record.key) return;
+    if (record.key !== key || items.some((i) => i.key === record.key)) return;
+    centered.current = record.key;
+    center(record.index);
+  }, [record, items, status, q, key, center]);
 
   const shownKey = record?.key ?? null;
   const media = (what: string) => (shownKey === null ? null : url(`/audio/sources/${source.id}/${what}`, { key: shownKey }));
@@ -106,12 +119,14 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
       if (e.code === "Space" && (ctrl || !typing)) return act(player.toggle);
       if (ctrl && e.key === "Enter") return act(() => !e.repeat && move(1, "done"));
       if (ctrl && e.code === "KeyS") return act(() => save());
+      if (e.key === "Escape" && player.loop) return act(() => player.setLoop(null));
       if (e.key === "Escape" && typing) return act(() => (e.target as HTMLElement).blur());
       if (!e.altKey || ctrl) return;
       if (e.key === "ArrowLeft") return act(() => player.skip(-SKIP));
       if (e.key === "ArrowRight") return act(() => player.skip(SKIP));
       if (e.key === "ArrowUp") return act(() => move(-1));
       if (e.key === "ArrowDown") return act(() => move(1));
+      if (e.code === "KeyL") return act(() => !e.repeat && player.loopLast(LOOP));
       if (e.code === "KeyX") return act(() => !e.repeat && flag());
     };
     window.addEventListener("keydown", onKey);
@@ -159,6 +174,14 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
           </div>
           <Progress done={source.done} total={source.total} />
         </div>
+        <button
+          className="btn btn-quiet btn-icon"
+          onClick={() => void save().then(() => setScanning(true))}
+          aria-label="Hata taraması"
+          title="Hata taraması: boş, takılan ya da süresiyle uyuşmayan metinler"
+        >
+          <ListChecks size={18} />
+        </button>
         <button className="btn btn-quiet btn-icon" onClick={reload} aria-label="Dosyayı yeniden oku" title="Dosyayı yeniden oku">
           <RefreshCw size={16} />
         </button>
@@ -262,6 +285,20 @@ export function Workspace({ source, onSource }: { source: Source; onSource: (s: 
           </footer>
         </section>
       </div>
+      {scanning && (
+        <ScanDialog
+          load={(s) => http.get<Finding[]>(url(`/audio/sources/${source.id}/checks`), s)}
+          clean="Sorun bulunmadı."
+          onPick={(k) => {
+            setScanning(false);
+            setStatus("");
+            setQuery("");
+            centered.current = null;
+            void select(k);
+          }}
+          onClose={() => setScanning(false)}
+        />
+      )}
     </div>
   );
 }
@@ -287,6 +324,15 @@ function Controls(props: { player: Player; duration: number; follow: boolean; on
       </button>
       <button className="btn btn-icon" onClick={() => player.skip(SKIP)} aria-label="2 saniye ileri" title="2 sn ileri (Alt+→)">
         <RotateCw size={16} />
+      </button>
+      <button
+        className={`btn ${player.loop ? "border-pen text-pen" : "btn-icon"}`}
+        aria-pressed={player.loop !== null}
+        onClick={() => player.loopLast(LOOP)}
+        title={player.loop ? "Döngüyü kapat (Esc)" : `Son ${LOOP} saniyeyi döngüde çal (Alt+L). Dalga formunda sürükleyerek de bölge seçebilirsin.`}
+      >
+        <Repeat size={16} />
+        {player.loop && `${(player.loop.to - player.loop.from).toFixed(1).replace(".", ",")} sn döngüde`}
       </button>
       <span className="ml-2 text-muted">
         <span ref={time} className="text-text">

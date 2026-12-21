@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, ChevronLeft, ChevronRight, CopyPlus, FolderOutput, Keyboard, Maximize, PanelLeft, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Bot, ChevronLeft, ChevronRight, CopyPlus, FolderOutput, Keyboard, ListChecks, Maximize, PanelLeft, Spline, ZoomIn, ZoomOut } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function TopBar(props: {
@@ -13,6 +13,8 @@ export function TopBar(props: {
   onZoom: (factor: number) => void;
   onFit: () => void;
   onCopy: () => void;
+  onFill: () => void;
+  onScan: () => void;
   onLive: () => void;
   liveOn: boolean;
   onExport: () => void;
@@ -50,6 +52,12 @@ export function TopBar(props: {
       <div className="ml-2 flex">
         <Tool label="Önceki görselin kutularını kopyala (C)" onClick={props.onCopy}>
           <CopyPlus size={17} />
+        </Tool>
+        <Tool label="Önceki etiketli kareyle bu karenin arasını doldur (V)" onClick={props.onFill}>
+          <Spline size={17} />
+        </Tool>
+        <Tool label="Hata taraması" onClick={props.onScan}>
+          <ListChecks size={18} />
         </Tool>
         <Tool label="Uzaklaştır (−)" onClick={() => props.onZoom(1 / 1.4)}>
           <ZoomOut size={18} />

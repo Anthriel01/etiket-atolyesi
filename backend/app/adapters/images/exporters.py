@@ -19,7 +19,7 @@ _EXIF_FORMATS = frozenset({"JPEG", "WEBP", "PNG"})
 class YoloExporter:
     format = "yolo"
 
-    def export(self, store: ImageStore, target: Path) -> int:
+    def export(self, store: ImageStore, target: Path, val: frozenset[str] = frozenset()) -> int:
         groups = store.groups()
         group_index = {g.id: i for i, g in enumerate(groups)}
         selected = _selected_images(store)
@@ -33,7 +33,8 @@ class YoloExporter:
 
             taken: set[str] = set()
             for name, labels in selected:
-                out = _unique_stem(name, taken)
+                part = "" if not val else "val" if name in val else "train"
+                out = str(PurePosixPath(part, _unique_stem(name, taken)))
                 _export_image(store.file(name), images_dir / out)
                 label_file = (labels_dir / out).with_suffix(".txt")
                 label_file.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +49,7 @@ class YoloExporter:
                 text = ("\n".join(lines) + "\n") if lines else ""
                 label_file.write_text(text, encoding="utf-8")
 
-            (staging / "data.yaml").write_text(_build_yaml(groups), encoding="utf-8")
+            (staging / "data.yaml").write_text(_build_yaml(groups, bool(val)), encoding="utf-8")
             _commit_staging(staging, target)
             return len(selected)
         except BaseException:
@@ -59,7 +60,7 @@ class YoloExporter:
 class CocoExporter:
     format = "coco"
 
-    def export(self, store: ImageStore, target: Path) -> int:
+    def export(self, store: ImageStore, target: Path, val: frozenset[str] = frozenset()) -> int:
         groups = store.groups()
         cat_index = {g.id: i + 1 for i, g in enumerate(groups)}
         selected = _selected_images(store)
@@ -103,18 +104,20 @@ class CocoExporter:
                     )
                     ann_id += 1
 
-            payload = {
-                "images": coco_images,
-                "annotations": coco_annotations,
-                "categories": [
-                    {"id": i + 1, "name": g.name, "supercategory": ""}
-                    for i, g in enumerate(groups)
-                ],
-            }
-            (staging / "annotations.json").write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+            categories = [{"id": i + 1, "name": g.name, "supercategory": ""} for i, g in enumerate(groups)]
+            held = {i["id"] for i in coco_images if i["file_name"] in val}
+            parts = {"annotations": None} if not val else {"train": False, "val": True}
+            for part, in_val in parts.items():
+                payload = {
+                    "images": [i for i in coco_images if in_val is None or (i["id"] in held) == in_val],
+                    "annotations": [
+                        a for a in coco_annotations if in_val is None or (a["image_id"] in held) == in_val
+                    ],
+                    "categories": categories,
+                }
+                (staging / f"{part}.json").write_text(
+                    json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
             _commit_staging(staging, target)
             return len(selected)
         except BaseException:
@@ -137,7 +140,7 @@ def _selected_images(store: ImageStore) -> list[tuple[str, ImageLabels]]:
     out: list[tuple[str, ImageLabels]] = []
     for name in store.names():
         labels = store.labels(name)
-        if labels.done or labels.boxes:
+        if labels.usable:
             out.append((name, labels))
     return out
 
@@ -177,13 +180,16 @@ def _export_image(src: Path, dst: Path) -> tuple[int, int]:
     return size
 
 
-def _build_yaml(groups: list[Group]) -> str:
+def _build_yaml(groups: list[Group], split: bool) -> str:
     # No "path": Ultralytics then resolves the folders next to this file.
-    lines = [
-        "# val, train ile aynı klasör. Gerçek başarıyı ölçmek için ayrı bir doğrulama seti ver.",
-        "train: images",
-        "val: images",
-    ]
+    if split:
+        lines = ["train: images/train", "val: images/val"]
+    else:
+        lines = [
+            "# val, train ile aynı klasör. Gerçek başarıyı ölçmek için ayrı bir doğrulama seti ver.",
+            "train: images",
+            "val: images",
+        ]
     if groups:
         lines.append("names:")
         for idx, g in enumerate(groups):

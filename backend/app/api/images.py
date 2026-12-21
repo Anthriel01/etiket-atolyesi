@@ -1,9 +1,13 @@
+from typing import Literal
+
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.domain.images import Box, Group, ImageLabels
+from app.services.fill import FillService
+from app.services.image_checks import check_images
 from app.services.images import ImageService
 
 
@@ -38,9 +42,15 @@ class LabelsBody(BaseModel):
 
 class ExportBody(BaseModel):
     format: str
+    split: Literal["none", "video", "mixed"] = "none"
+    share: float = 0.2
 
 
-def build_router(service: ImageService) -> APIRouter:
+class FillBody(BaseModel):
+    end: str
+
+
+def build_router(service: ImageService, filler: FillService | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/images")
 
     @r.get("/projects")
@@ -99,8 +109,22 @@ def build_router(service: ImageService) -> APIRouter:
                     await item.close()
         return service.upload(id, payload)
 
+    @r.get("/projects/{id}/videos")
+    def videos(id: str):
+        return service.videos(id)
+
+    @r.get("/projects/{id}/checks")
+    def checks(id: str):
+        return check_images(service, id)
+
+    if filler:
+
+        @r.post("/projects/{id}/fill")
+        def fill(id: str, body: FillBody):
+            return filler.fill(id, body.end)
+
     @r.post("/projects/{id}/export")
     def export(id: str, body: ExportBody):
-        return service.export(id, body.format)
+        return service.export(id, body.format, body.split, body.share)
 
     return r

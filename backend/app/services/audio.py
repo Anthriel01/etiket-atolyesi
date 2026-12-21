@@ -1,5 +1,6 @@
 import threading
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 
 from app.domain.audio import AudioRecord, Candidate, TextChange
@@ -168,6 +169,12 @@ class AudioService:
         src = self._get(id)
         with src.lock:
             return self._flush(id, src)
+
+    def current(self, id: str) -> tuple[list[AudioRecord], AudioDataset]:
+        """Every record with the user's latest text, saved to the file or not."""
+        src = self._get(id)
+        texts = self._texts(id)
+        return [replace(r, text=texts.get(r.key, r.text)) for r in src.records], src.dataset
 
     # media
 

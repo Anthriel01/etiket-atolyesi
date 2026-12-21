@@ -27,4 +27,6 @@ class ImageStore(Protocol):
 class LabelExporter(Protocol):
     format: str
 
-    def export(self, store: ImageStore, target: Path) -> int: ...  # number of images written
+    def export(self, store: ImageStore, target: Path, val: frozenset[str] = frozenset()) -> int:
+        """Writes every usable image, those in `val` as the validation part. Returns the count."""
+        ...

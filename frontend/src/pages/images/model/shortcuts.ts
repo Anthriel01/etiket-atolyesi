@@ -5,6 +5,7 @@ const BUILT_IN: Record<string, string> = {
   a: "önceki görsele gitmek için ← tuşunu kullan",
   d: "sonraki görsele gitmek için → tuşunu kullan",
   c: "önceki kutuları kopyalamak için üstteki düğmeyi kullan",
+  v: "araları doldurmak için üstteki düğmeyi kullan",
   g: "yeni grup için ad kutusuna tıkla",
   l: "liste için üstteki düğmeyi kullan",
   t: "tamam işareti için sağ alttaki düğmeyi kullan",

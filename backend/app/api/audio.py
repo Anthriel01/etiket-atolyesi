@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Literal
 
 from fastapi import APIRouter, Query
@@ -24,7 +25,7 @@ class RecordBody(BaseModel):
     status: Literal["open", "done", "flagged"] | None = None
 
 
-def build_router(service: AudioService) -> APIRouter:
+def build_router(service: AudioService, checks: Callable[[str], list[dict]] | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/audio")
 
     @r.post("/probe")
@@ -49,6 +50,12 @@ def build_router(service: AudioService) -> APIRouter:
         status: str | None = None, q: str | None = None,
     ):
         return service.records(id, offset, limit, status, q)
+
+    if checks:
+
+        @r.get("/sources/{id}/checks")
+        def check(id: str):
+            return checks(id)
 
     @r.get("/sources/{id}/record")
     def record(id: str, key: str):

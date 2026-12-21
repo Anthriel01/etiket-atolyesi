@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Peaks } from "./types";
-import type { Player } from "./usePlayer";
+import type { Player, Region } from "./usePlayer";
 
 /** Longer clips are shown one page at a time, with a thin map of the whole clip above. */
 const PAGE = 60;
 const BAR = 3;
+/** Pointer travel in pixels that turns a click into a selection. */
+const SLACK = 5;
+/** Seconds. */
+const SHORTEST = 0.2;
 
 export function Waveform({ data, player }: { data: Peaks | null; player: Player }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -67,7 +71,31 @@ export function Waveform({ data, player }: { data: Peaks | null; player: Player 
     [player],
   );
   const onMap = drag(0, duration);
-  const onWave = drag(from, span);
+
+  // On the wave itself a click seeks and a drag picks the part to repeat.
+  const press = useRef<{ x: number; at: number } | null>(null);
+  const [picking, setPicking] = useState<Region | null>(null);
+  const timeAt = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return from + Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * span;
+  };
+  const waveMove = (e: PointerEvent<HTMLElement>) => {
+    const p = press.current;
+    if (!p || (!picking && Math.abs(e.clientX - p.x) < SLACK)) return;
+    const now = timeAt(e);
+    setPicking({ from: Math.min(p.at, now), to: Math.max(p.at, now) });
+  };
+  const waveUp = (e: PointerEvent<HTMLElement>) => {
+    const p = press.current;
+    press.current = null;
+    setPicking(null);
+    if (!p) return;
+    if (picking && picking.to - picking.from >= SHORTEST) return player.setLoop(picking);
+    player.setLoop(null);
+    player.seek(timeAt(e));
+  };
+  const marked = picking ?? player.loop;
+  const share = (t: number) => Math.min(100, Math.max(0, ((t - from) / (span || 1)) * 100));
 
   return (
     <div className="select-none">
@@ -81,7 +109,26 @@ export function Waveform({ data, player }: { data: Peaks | null; player: Player 
           <div ref={mapNeedle} className="absolute top-0 left-0 h-4 w-0.5 bg-pen" />
         </div>
       )}
-      <div className="relative h-20 cursor-pointer touch-none" onPointerDown={onWave} onPointerMove={onWave}>
+      <div className="relative h-20 cursor-pointer touch-none" 
+        title="Tıkla: oraya git. Sürükle: o bölümü döngüde dinle."
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !data) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          press.current = { x: e.clientX, at: timeAt(e) };
+        }}
+        onPointerMove={waveMove}
+        onPointerUp={waveUp}
+        onPointerCancel={() => {
+          press.current = null;
+          setPicking(null);
+        }}
+      >
+        {marked && share(marked.to) > share(marked.from) && (
+          <div
+            className="pointer-events-none absolute inset-y-0 border-x border-pen bg-pen/20"
+            style={{ left: `${share(marked.from)}%`, width: `${share(marked.to) - share(marked.from)}%` }}
+          />
+        )}
         <canvas ref={canvas} className="block h-full w-full" />
         <div ref={needle} className="pointer-events-none absolute top-0 left-0 h-full w-0.5 bg-pen" />
       </div>

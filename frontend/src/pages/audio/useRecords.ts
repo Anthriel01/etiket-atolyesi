@@ -6,7 +6,9 @@ const PAGE = 200;
 type Page = { total: number; items: Item[] };
 
 /** A window over the record list that grows in both directions. */
-export function useRecords(sourceId: string, status: Status | "", q: string, anchor: number) {
+export function useRecords(sourceId: string, status: Status | "", q: string, startAt: number) {
+  /** Position the loaded window is built around. */
+  const anchor = useRef(startAt);
   const [items, setItems] = useState<Item[] | null>(null);
   const [total, setTotal] = useState(0);
   const [start, setStart] = useState(0);
@@ -23,7 +25,7 @@ export function useRecords(sourceId: string, status: Status | "", q: string, anc
   useEffect(() => {
     const id = `${sourceId}|${status}|${q}|${turn}`;
     asked.current = id;
-    const first = status || q ? 0 : Math.floor(anchor / PAGE) * PAGE;
+    const first = status || q ? 0 : Math.floor(anchor.current / PAGE) * PAGE;
     fetchPage(first).then(
       (p) => {
         if (asked.current !== id) return;
@@ -34,9 +36,7 @@ export function useRecords(sourceId: string, status: Status | "", q: string, anc
       },
       (e) => asked.current === id && setError(errorText(e)),
     );
-    // anchor only decides where the first page starts
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchPage, turn]);
+  }, [fetchPage, turn, sourceId, status, q]);
 
   const grow = useCallback(
     async (down: boolean) => {
@@ -72,5 +72,11 @@ export function useRecords(sourceId: string, status: Status | "", q: string, anc
     );
   }, []);
 
-  return { items, total, start, error, grow, patch, reload: useCallback(() => setTurn((t) => t + 1), []) };
+  const reload = useCallback(() => setTurn((t) => t + 1), []);
+  const center = useCallback((index: number) => {
+    anchor.current = index;
+    setTurn((t) => t + 1);
+  }, []);
+
+  return { items, total, start, error, grow, patch, reload, center };
 }

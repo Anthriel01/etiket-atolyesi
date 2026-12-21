@@ -29,6 +29,11 @@ class ImageLabels:
     done: bool = False
     revision: int = 0
 
+    @property
+    def usable(self) -> bool:
+        """Belongs in a training set: has boxes, or was checked and really holds nothing."""
+        return self.done or bool(self.boxes)
+
 
 @dataclass(frozen=True, slots=True)
 class ImageInfo:

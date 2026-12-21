@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorText } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
+import { ScanDialog } from "@/ui/ScanDialog";
 import { Canvas, type CanvasHandle } from "./canvas/Canvas";
-import { imagesApi } from "./data/api";
+import { imagesApi, type Filled } from "./data/api";
 import { recall, remember } from "./data/memory";
 import { loadPixels } from "./data/pixels";
 import { labelStore } from "./data/stores";
@@ -48,7 +49,7 @@ export function Annotator({ projectId }: { projectId: string }) {
   const [waiting, setWaiting] = useState<Rect | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [listOpen, setListOpen] = useState(() => (recall(projectId, "list") ?? (innerWidth >= 1200 ? "1" : "0")) === "1");
-  const [dialog, setDialog] = useState<"help" | "export" | "live" | null>(null);
+  const [dialog, setDialog] = useState<"help" | "export" | "live" | "scan" | null>(null);
   const [dropping, setDropping] = useState(false);
   const canvas = useRef<CanvasHandle>(null);
   const mouse = useRef<Point | null>(null);
@@ -118,6 +119,11 @@ export function Annotator({ projectId }: { projectId: string }) {
 
   useEffect(() => () => void store.flushAll(), [store]);
 
+  const refreshLabels = () => {
+    store.refresh();
+    reloadImages();
+  };
+
   const learnSize = (groupId: string, { w, h }: Rect) => {
     sizes.current[groupId] = { w, h };
     remember(projectId, "sizes", JSON.stringify(sizes.current));
@@ -185,6 +191,32 @@ export function Annotator({ projectId }: { projectId: string }) {
     store.edit(shown, (all) => [...all, ...fresh]);
     setSelected(null);
     toast(`${fresh.length} kutu kopyalandı. Yerlerini kontrol et.`, { id: "copy" });
+  };
+  /** Gives untouched frames back their empty state. Frames edited since then are kept. */
+  const undoFill = async (filled: Filled) => {
+    let kept = 0;
+    for (const { name, revision } of filled.images) {
+      if ((store.doc(name)?.state ?? "clean") !== "clean") kept++;
+      else await imagesApi.saveLabels(projectId, name, { boxes: [], done: false, revision }).catch(() => kept++);
+    }
+    refreshLabels();
+    toast(kept ? `Geri alındı. Sonradan değişen ${kept} kareye dokunulmadı.` : "Doldurma geri alındı.");
+  };
+  const fillGap = async () => {
+    if (!settled || !shown) return;
+    if ((await store.flushAll()).length) return void toast.error("Önce kaydedilemeyen değişikliği çöz.");
+    try {
+      const filled = await imagesApi.fill(projectId, shown);
+      refreshLabels();
+      const rest = filled.unmatched ? ` ${filled.unmatched} kutunun eşi yoktu, onlar doldurulmadı.` : "";
+      toast(`${filled.images.length} kare dolduruldu.${rest}`, {
+        description: "Kontrol süzgecinden geçip tek tek onayla.",
+        duration: 12000,
+        action: { label: "Geri al", onClick: () => void undoFill(filled) },
+      });
+    } catch (e) {
+      toast(errorText(e), { id: "fill" });
+    }
   };
   const removeGroup = async (group: Group) => {
     await store.flushAll();
@@ -277,6 +309,9 @@ export function Annotator({ projectId }: { projectId: string }) {
       case "c":
         if (!e.repeat) void copyPrevious();
         return true;
+      case "v":
+        if (!e.repeat) void fillGap();
+        return true;
       case "g":
         nameField.current?.focus();
         return true;
@@ -329,6 +364,8 @@ export function Annotator({ projectId }: { projectId: string }) {
         onZoom={(k) => canvas.current?.zoom(k)}
         onFit={() => canvas.current?.fit()}
         onCopy={() => void copyPrevious()}
+        onFill={() => void fillGap()}
+        onScan={() => void store.flushAll().then(() => setDialog("scan"))}
         liveOn={liveSession.active}
         onLive={() => setDialog("live")}
         onExport={() => setDialog("export")}
@@ -448,6 +485,18 @@ export function Annotator({ projectId }: { projectId: string }) {
         }}
       />
       {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog === "scan" && (
+        <ScanDialog
+          load={(s) => imagesApi.checks(projectId, s)}
+          clean="Sorun bulunmadı."
+          onPick={(name) => {
+            setDialog(null);
+            setFilter("all");
+            goTo(name);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === "live" && images && (
         <LiveDialog
           waiting={images.filter((i) => !i.done && !i.boxes).length}

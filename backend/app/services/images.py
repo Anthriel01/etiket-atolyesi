@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import Protocol
 
 from app.domain.errors import AppError, Conflict, InvalidInput, NotFound
+from app.domain.frames import frame_of
 from app.domain.images import Box, Group, ImageLabels
 from app.ports.images import ImageStore, LabelExporter
+from app.services.split import SplitBy, choose_validation
 
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _MIN_BOX_SIZE = 1e-5  # a distant drone in a large photo is only a few pixels
@@ -171,14 +173,31 @@ class ImageService:
             raise InvalidInput("Yüklenecek dosya seçilmedi.")
         return [{"name": store.add(filename, data)} for filename, data in items]
 
-    def export(self, id: str, fmt: str) -> dict:
+    def videos(self, id: str) -> list[dict]:
+        """Videos the images seem to come from, judged by their names."""
+        out: dict[str, dict] = {}
+        for item in self.list_images(id):
+            video = frame_of(item["name"]).video
+            row = out.setdefault(video, {"video": video, "images": 0, "usable": 0})
+            row["images"] += 1
+            row["usable"] += bool(item["done"] or item["boxes"])
+        return list(out.values())
+
+    def export(self, id: str, fmt: str, by: SplitBy = "none", share: float = 0.2) -> dict:
         exporter = self._exporters.get(fmt)
         if exporter is None:
             raise InvalidInput("Desteklenmeyen dışa aktarma biçimi.")
         row, store = self._store(id)
         target = Path(row["path"]) / "disa-aktarim" / exporter.format
-        written = exporter.export(store, target)
-        return {"folder": str(target), "images": written}
+        if not 0 < share < 1:
+            raise InvalidInput("Doğrulama payı 0 ile 100 arasında olmalı.")
+        names = {g.id: g.name for g in store.groups()}
+        usable = {n: lbl for n in store.names() if (lbl := store.labels(n)).usable}
+        val, notes = choose_validation(
+            {n: {names.get(b.group_id, "?") for b in lbl.boxes} for n, lbl in usable.items()}, by, share
+        )
+        written = exporter.export(store, target, val)
+        return {"folder": str(target), "images": written, "val": len(val), "notes": notes}
 
     # internals
 
