@@ -14,9 +14,13 @@ const FORMATS: { id: ExportFormat; name: string; about: string }[] = [
 
 export function ExportDialog(props: { projectId: string; store: LabelStore; remaining: number; onClose: () => void }) {
   const [format, setFormat] = useState<ExportFormat>("yolo");
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const { projectId } = props;
   const videos = useAsync(useCallback((s: AbortSignal) => imagesApi.videos(projectId, s), [projectId])).data?.filter((v) => v.usable);
+  const past = useAsync(useCallback((s: AbortSignal) => imagesApi.exports(projectId, s), [projectId]));
+  const wanted = name.trim().toLocaleLowerCase("tr");
+  const taken = wanted !== "" && past.data?.some((e) => e.format === format && e.name.toLocaleLowerCase("tr") === wanted);
   const several = (videos?.length ?? 0) > 1;
   const [picked, setSplit] = useState<SplitBy | null>(null);
   const split = picked ?? (several ? "video" : "none");
@@ -31,11 +35,12 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
     try {
       const stuck = await props.store.flushAll();
       if (stuck.length) setError(`${stuck.length} görselin son değişiklikleri kaydedilemedi. Önce onu çöz, sonra dışa aktar.`);
-      else setResult(await imagesApi.export(projectId, format, split, share / 100));
+      else setResult(await imagesApi.export(projectId, format, name.trim(), split, share / 100));
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
+      past.reload();
     }
   };
 
@@ -44,11 +49,32 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
       title="Dışa aktar"
       onClose={props.onClose}
       footer={
-        <button className="btn btn-main" disabled={busy} onClick={run}>
+        <button className="btn btn-main" disabled={busy || !wanted || taken} onClick={run}>
           {busy ? "Aktarılıyor" : "Dışa aktar"}
         </button>
       }
     >
+      <label className="mb-4 block">
+        <span className="font-semibold">İsim</span>
+        <input
+          className="field mt-1"
+          data-autofocus
+          maxLength={80}
+          placeholder="ör. drone-seti-1"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setResult(null);
+            setError(null);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && !busy && wanted && !taken && void run()}
+        />
+        <span className={`mt-1 block text-[14px] ${taken && !result ? "text-flag" : "text-muted"}`}>
+          {taken && !result
+            ? "Bu isimde bir çıktı var. Eskisi silinmesin diye başka bir isim ver."
+            : "Bu isimle ayrı bir klasör açılır, önceki çıktılara dokunulmaz."}
+        </span>
+      </label>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Biçim</legend>
         {FORMATS.map((f) => (
@@ -96,19 +122,49 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
               {n}
             </p>
           ))}
+          <p className="text-[14px] text-muted">
+            Görseller diskte {megabytes(result.extra_bytes)} ek yer kapladı. Windows ortak dosyaları iki kez saydığı için klasör daha büyük görünebilir.
+          </p>
           <div className="mt-1 flex items-center gap-2">
             <code className="field flex items-center overflow-x-auto font-sans whitespace-nowrap">{result.folder}</code>
-            <button
-              className="btn btn-icon"
-              aria-label="Klasör yolunu kopyala"
-              onClick={() => navigator.clipboard.writeText(result.folder).then(() => toast("Yol kopyalandı."), () => toast.error("Kopyalanamadı."))}
-            >
-              <Copy size={16} />
-            </button>
+            <CopyPath path={result.folder} />
           </div>
         </div>
       )}
+      {!!past.data?.length && (
+        <section className="mt-5 border-t border-line pt-3">
+          <h3 className="font-semibold">Önceki çıktılar</h3>
+          <ul>
+            {past.data.map((e) => (
+              <li key={e.folder} className="flex items-center gap-3">
+                <span className="min-w-0 flex-1 truncate" title={e.folder}>
+                  {e.name || "isimsiz"}
+                </span>
+                <span className="shrink-0 text-[14px] text-muted">
+                  {e.format.toUpperCase()}, {e.images} görsel, {new Date(e.made * 1000).toLocaleDateString("tr")}
+                </span>
+                <CopyPath path={e.folder} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </Dialog>
+  );
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1048576).toLocaleString("tr", { maximumFractionDigits: 1 })} MB`;
+
+function CopyPath({ path }: { path: string }) {
+  return (
+    <button
+      className="btn btn-quiet btn-icon"
+      aria-label="Klasör yolunu kopyala"
+      title="Klasör yolunu kopyala"
+      onClick={() => navigator.clipboard.writeText(path).then(() => toast("Yol kopyalandı."), () => toast.error("Kopyalanamadı."))}
+    >
+      <Copy size={16} />
+    </button>
   );
 }
 

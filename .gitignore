@@ -9,8 +9,8 @@ secrets.*
 *credential*
 *.local.json
 # personal data, datasets, backups
-veri/
-data/
+/veri/
+/data/
 *.db
 *.db-*
 *.sqlite

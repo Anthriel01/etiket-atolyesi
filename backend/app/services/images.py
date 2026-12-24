@@ -13,9 +13,11 @@ from app.domain.images import Box, Group, ImageLabels
 from app.ports.images import ImageStore, LabelExporter
 from app.services.split import SplitBy, choose_validation
 
+_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.IGNORECASE)  # device names in Windows
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _MIN_BOX_SIZE = 1e-5  # a distant drone in a large photo is only a few pixels
 _EDGE_EPS = 1e-6
+_EXPORT_DIR = "disa-aktarim"
 
 
 class ProjectRepo(Protocol):
@@ -183,12 +185,34 @@ class ImageService:
             row["usable"] += bool(item["done"] or item["boxes"])
         return list(out.values())
 
-    def export(self, id: str, fmt: str, by: SplitBy = "none", share: float = 0.2) -> dict:
+    def exports(self, id: str) -> list[dict]:
+        """Earlier exports, newest first. Ones made before exports had names sit directly under the format."""
+        root = Path(self._store(id)[0]["path"]) / _EXPORT_DIR
+        found = []
+        for fmt in self._exporters:
+            for folder in [root / fmt, *root.glob(f"*/{fmt}")]:
+                if not (folder / "images").is_dir() or folder.parent.name.startswith("."):
+                    continue
+                found.append(
+                    {
+                        "name": "" if folder.parent == root else folder.parent.name,
+                        "format": fmt,
+                        "folder": str(folder),
+                        "images": sum(1 for f in (folder / "images").rglob("*") if f.is_file()),
+                        "made": folder.stat().st_mtime,
+                    }
+                )
+        return sorted(found, key=lambda e: -e["made"])
+
+    def export(self, id: str, fmt: str, name: str, by: SplitBy = "none", share: float = 0.2) -> dict:
         exporter = self._exporters.get(fmt)
         if exporter is None:
             raise InvalidInput("Desteklenmeyen dışa aktarma biçimi.")
         row, store = self._store(id)
-        target = Path(row["path"]) / "disa-aktarim" / exporter.format
+        name = _export_name(name, set(self._exporters))
+        target = Path(row["path"]) / _EXPORT_DIR / name / exporter.format
+        if target.exists():
+            raise Conflict(f"“{name}” adında bir {fmt.upper()} çıktısı zaten var. Eskisi korunuyor, başka bir isim ver.")
         if not 0 < share < 1:
             raise InvalidInput("Doğrulama payı 0 ile 100 arasında olmalı.")
         names = {g.id: g.name for g in store.groups()}
@@ -197,7 +221,9 @@ class ImageService:
             {n: {names.get(b.group_id, "?") for b in lbl.boxes} for n, lbl in usable.items()}, by, share
         )
         written = exporter.export(store, target, val)
-        return {"folder": str(target), "images": written, "val": len(val), "notes": notes}
+        files = [f.stat() for f in (target / "images").rglob("*") if f.is_file()]
+        extra = sum(f.st_size for f in files if f.st_nlink == 1)
+        return {"folder": str(target), "images": written, "val": len(val), "notes": notes, "extra_bytes": extra}
 
     # internals
 
@@ -214,6 +240,18 @@ class ImageService:
             if root not in self._stores:
                 self._stores[root] = self._store_factory(root)
             return self._stores[root]
+
+
+def _export_name(name: str, formats: set[str]) -> str:
+    """The name becomes a folder, so it has to be one Windows accepts."""
+    clean = name.strip()
+    if not clean:
+        raise InvalidInput("Dışa aktarmaya bir isim ver.")
+    if len(clean) > 80 or re.search(r'[<>:"/\\|?*\x00-\x1f]', clean) or clean[0] == "." or clean[-1] == ".":
+        raise InvalidInput('İsimde < > : " / \\ | ? * olamaz, nokta ile başlayıp bitemez ve 80 karakteri geçemez.')
+    if clean.casefold() in formats or _RESERVED.fullmatch(clean):
+        raise InvalidInput(f"“{clean}” klasör adı olarak kullanılamıyor, başka bir isim ver.")
+    return clean
 
 
 def _validate_groups(groups: list[Group]) -> list[Group]:

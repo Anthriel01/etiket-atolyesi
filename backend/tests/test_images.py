@@ -222,9 +222,9 @@ def test_exif_orientation_6_and_yolo_coco_export(tmp_path: Path):
     service.save_image(pid, "neg.png", ImageLabels(boxes=(), done=True, revision=0))
 
     # YOLO export
-    yolo_res = service.export(pid, "yolo")
+    yolo_res = service.export(pid, "yolo", "ilk")
     yolo_dir = Path(yolo_res["folder"])
-    assert yolo_dir == (proj_dir / "disa-aktarim" / "yolo").resolve()
+    assert yolo_dir == (proj_dir / "disa-aktarim" / "ilk" / "yolo").resolve()
     assert yolo_res["images"] == 2
 
     exported_rot = yolo_dir / "images" / "sub" / "rotated.jpg"
@@ -245,9 +245,9 @@ def test_exif_orientation_6_and_yolo_coco_export(tmp_path: Path):
     assert '0: "Çiçek \\"gül\\""' in yaml_text
 
     # COCO export
-    coco_res = service.export(pid, "coco")
+    coco_res = service.export(pid, "coco", "ilk")
     coco_dir = Path(coco_res["folder"])
-    assert coco_dir == (proj_dir / "disa-aktarim" / "coco").resolve()
+    assert coco_dir == (proj_dir / "disa-aktarim" / "ilk" / "coco").resolve()
     assert coco_res["images"] == 2
 
     with Image.open(coco_dir / "images" / "sub" / "rotated.jpg") as img:
@@ -284,25 +284,26 @@ def test_reexport_does_not_corrupt_hardlinked_source(tmp_path: Path):
     pid = service.add_project(str(proj_dir), "Tekrar")["id"]
     service.save_image(pid, "a.png", ImageLabels(boxes=(), done=True, revision=0))
 
-    r1 = service.export(pid, "yolo")
+    r1 = service.export(pid, "yolo", "bir")
     assert r1["images"] == 1
-    r2 = service.export(pid, "yolo")
+    r2 = service.export(pid, "yolo", "iki")
     assert r2["images"] == 1
 
-    c1 = service.export(pid, "coco")
+    c1 = service.export(pid, "coco", "bir")
     assert c1["images"] == 1
-    c2 = service.export(pid, "coco")
+    c2 = service.export(pid, "coco", "iki")
     assert c2["images"] == 1
 
     assert src.read_bytes() == original
     with Image.open(src) as img:
         assert img.size == (64, 48)
 
-    # Removing image from export set cleans old export without touching source
+    # A later, emptier export leaves the earlier ones and the source alone
     service.save_image(pid, "a.png", ImageLabels(boxes=(), done=False, revision=1))
-    r3 = service.export(pid, "yolo")
+    r3 = service.export(pid, "yolo", "üç")
     assert r3["images"] == 0
     assert not (Path(r3["folder"]) / "images" / "a.png").exists()
+    assert (Path(r1["folder"]) / "images" / "a.png").read_bytes() == original
     assert src.read_bytes() == original
 
 
@@ -403,11 +404,11 @@ def test_router_end_to_end(tmp_path: Path):
     assert projects[0]["boxes"] == 1
 
     # Export
-    r = client.post(f"/api/images/projects/{pid}/export", json={"format": "yolo"})
+    r = client.post(f"/api/images/projects/{pid}/export", json={"format": "yolo", "name": "set"})
     assert r.status_code == 200
     assert r.json()["images"] == 1
 
-    r = client.post(f"/api/images/projects/{pid}/export", json={"format": "coco"})
+    r = client.post(f"/api/images/projects/{pid}/export", json={"format": "coco", "name": "set"})
     assert r.status_code == 200
     assert r.json()["images"] == 1
 
@@ -449,3 +450,39 @@ def test_groups_saved_before_shortcuts_still_open(tmp_path: Path) -> None:
     (tmp_path / ".etiket").mkdir()
     (tmp_path / ".etiket" / "gruplar.json").write_text('[{"id":"g","name":"drone","color":"#ff0000"}]', encoding="utf-8")
     assert FolderImageStore(tmp_path).groups() == [Group("g", "drone", "#ff0000")]
+
+
+def test_exports_are_named_and_never_lost(tmp_path: Path) -> None:
+    for n in ("a.jpg", "b.jpg"):
+        Image.new("RGB", (30, 30)).save(tmp_path / n)
+    old = tmp_path / "disa-aktarim" / "yolo" / "images"  # made before exports had names
+    old.mkdir(parents=True)
+    (old / "eski.jpg").write_bytes(b"x")
+    _, service = _make_service()
+    pid = service.add_project(str(tmp_path))["id"]
+    for n in ("a.jpg", "b.jpg"):
+        service.save_image(pid, n, ImageLabels(done=True))
+    first = service.export(pid, "yolo", " drone seti 1 ")
+    folder = Path(first["folder"])
+    assert folder == tmp_path.resolve() / "disa-aktarim" / "drone seti 1" / "yolo"
+    assert first["extra_bytes"] == 0  # same files under a second name
+    kept = (folder / "images" / "a.jpg").read_bytes()
+
+    (tmp_path / "a.jpg").unlink()
+    with pytest.raises(Conflict):
+        service.export(pid, "yolo", "Drone Seti 1")  # Windows sees the same folder
+    assert (folder / "images" / "a.jpg").read_bytes() == kept
+    assert service.export(pid, "coco", "drone seti 1")["images"] == 1
+    assert service.export(pid, "yolo", "drone seti 2")["images"] == 1
+    listed = {(e["name"], e["format"]): e["images"] for e in service.exports(pid)}
+    assert listed == {("", "yolo"): 1, ("drone seti 1", "yolo"): 2, ("drone seti 1", "coco"): 1, ("drone seti 2", "yolo"): 1}
+    assert [i["name"] for i in service.list_images(pid)] == ["b.jpg"]
+
+
+@pytest.mark.parametrize("name", ["", "  ", "..", "../kacak", "a/b", "a\\b", "c:x", "yolo", "COCO", "nul", "con.txt", "son.", "x" * 81])
+def test_bad_export_names_are_refused(tmp_path: Path, name: str) -> None:
+    _, service = _make_service()
+    pid = service.add_project(str(tmp_path))["id"]
+    with pytest.raises(InvalidInput):
+        service.export(pid, "yolo", name)
+    assert not (tmp_path / "disa-aktarim").exists()

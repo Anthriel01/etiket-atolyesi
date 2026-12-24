@@ -107,13 +107,13 @@ def test_split_export(tmp_path):
     s = project(tmp_path, a + b)
     for n in a + b:
         put(s, n, ("d", 0.1, 0.1, 0.1))
-    yolo = s.export("p", "yolo", "video", 0.2)
+    yolo = s.export("p", "yolo", "set", "video", 0.2)
     root = Path(yolo["folder"])
     assert (yolo["images"], yolo["val"], yolo["notes"]) == (5, 1, [])
     assert [p.name for p in (root / "images/val").iterdir()] == b
     assert len(list((root / "labels/train").iterdir())) == 4
     assert "val: images/val" in (root / "data.yaml").read_text(encoding="utf-8")
-    coco = Path(s.export("p", "coco", "video", 0.2)["folder"])
+    coco = Path(s.export("p", "coco", "set", "video", 0.2)["folder"])
     val = json.loads((coco / "val.json").read_text(encoding="utf-8"))
     assert [i["file_name"] for i in val["images"]] == b
     assert len(val["annotations"]) == 1

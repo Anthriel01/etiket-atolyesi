@@ -42,6 +42,7 @@ class LabelsBody(BaseModel):
 
 class ExportBody(BaseModel):
     format: str
+    name: str
     split: Literal["none", "video", "mixed"] = "none"
     share: float = 0.2
 
@@ -123,8 +124,12 @@ def build_router(service: ImageService, filler: FillService | None = None) -> AP
         def fill(id: str, body: FillBody):
             return filler.fill(id, body.end)
 
+    @r.get("/projects/{id}/exports")
+    def exports(id: str):
+        return service.exports(id)
+
     @r.post("/projects/{id}/export")
     def export(id: str, body: ExportBody):
-        return service.export(id, body.format, body.split, body.share)
+        return service.export(id, body.format, body.name, body.split, body.share)
 
     return r

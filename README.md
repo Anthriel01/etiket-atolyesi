@@ -39,7 +39,7 @@ Veride kelime zamanları (`words` ya da `segments`) varsa vurgu gerçektir. Yoks
 
 ## Görsel etiketler
 
-Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte taşınır. Dışa aktarılanlar `disa-aktarim/yolo` ve `disa-aktarim/coco` altına yazılır. 
+Etiketler fotoğraf klasöründeki `.etiket/` içinde durur, klasörle birlikte taşınır. Dışa aktarırken verdiğin isimle `disa-aktarim/<isim>/yolo` (ya da `coco`) klasörü açılır. Var olan bir çıktının üstüne hiç yazılmaz, bu yüzden asıl görselleri silsen de eski çıktılar tam kalır. Görseller mümkünse kopyalanmaz, aynı dosyaya ikinci bir ad verilir (hardlink): Windows klasör boyutunda iki kez sayar ama diskte bir kez yer kaplar. Bu yüzden asıl fotoğrafı bir programla açıp üstüne kaydedersen çıktıdaki de değişebilir. 
 **Doğrulama ayrımı:** Dışa aktarırken "Videoya göre ayır" aynı videonun karelerini bölmez, böylece ölçülen başarı şişmez. Video, dosya adından anlaşılır: `goruntu-isleme` aracının `video_00012_00004500ms.jpg` biçimi ya da `video_0012.jpg` gibi numaralı adlar. Bir grup yalnız tek videoda varsa o video eğitimde kalır. "Ayırma" seçilirse YOLO dosyasında `val`, `train` ile aynı klasördür ve sonuç gerçek başarıyı göstermez.
 
 **Araları doldurma (V):** Etiketli iki kare arasındaki boş kareleri, kareler arasındaki gerçek zamana göre düz çizgide hesaplar. Nesne kıvrılıyorsa araya bir kare daha etiketle. Doldurulanlar tamam işaretlenmez, **Kontrol** süzgecinde onayını bekler.

@@ -39,7 +39,8 @@ POST   /api/images/projects/{id}/upload         multipart files[] -> [{name}]
 GET    /api/images/projects/{id}/videos          [{video,images,usable}]  dosya adına göre
 POST   /api/images/projects/{id}/fill {end}      {start,images:[{name,revision}],objects,unmatched}  araları doldurur
 GET    /api/images/projects/{id}/checks          [{id,title,hint,total,items:[{key,label,detail}]}]
-POST   /api/images/projects/{id}/export {format:"yolo"|"coco",split:"none"|"video"|"mixed",share}   {folder,images,val,notes}
+POST   /api/images/projects/{id}/export {format:"yolo"|"coco",name,split:"none"|"video"|"mixed",share}   {folder,images,val,notes,extra_bytes}; isim varsa 409
+GET    /api/images/projects/{id}/exports         [{name,format,folder,images,made}]
 
 GET    /api/live                          null | {project_id,mode,limit,phase,author,current,last,placed,labelled,empty,left,silent}
 POST   /api/live {project_id,mode:"auto"|"step",limit?}      kullanıcı başlatır

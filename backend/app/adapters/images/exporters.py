@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 
 from PIL import Image, ImageOps
 
-from app.domain.errors import FileBusy, InvalidInput
+from app.domain.errors import Conflict, FileBusy, InvalidInput
 from app.domain.images import Group, ImageLabels
 from app.ports.images import ImageStore
 
@@ -207,25 +207,10 @@ def _create_staging(target: Path) -> Path:
 
 
 def _commit_staging(staging: Path, target: Path) -> None:
-    backup: Path | None = None
-    try:
-        if target.exists():
-            backup = target.parent / f".{target.name}.old-{uuid.uuid4().hex[:8]}"
-            _rename_with_retry(target, backup)
-        try:
-            _rename_with_retry(staging, target)
-        except BaseException:
-            if backup is not None and backup.exists() and not target.exists():
-                _rename_with_retry(backup, target)
-            raise
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
-        if backup is not None and backup.exists():
-            if backup.is_dir():
-                shutil.rmtree(backup, ignore_errors=True)
-            else:
-                backup.unlink(missing_ok=True)
+    """Publishes a finished export. An existing one is never replaced."""
+    if target.exists():
+        raise Conflict("Bu isimde bir çıktı zaten var. Eskisi korundu.")
+    _rename_with_retry(staging, target)
 
 
 def _rename_with_retry(src: Path, dst: Path) -> None:
