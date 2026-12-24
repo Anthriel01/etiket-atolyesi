@@ -10,4 +10,8 @@ def build_router(browser: FileBrowser) -> APIRouter:
     def entries(path: str = ""):
         return browser.list(path)
 
+    @r.get("/drives")
+    def drives():
+        return browser.drives()
+
     return r

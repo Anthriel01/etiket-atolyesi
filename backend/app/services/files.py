@@ -1,4 +1,5 @@
 import string
+from collections.abc import Callable
 from pathlib import Path
 
 from app.domain.errors import InvalidInput, NotFound
@@ -7,14 +8,19 @@ from app.domain.errors import InvalidInput, NotFound
 class FileBrowser:
     """Lets the page pick a local folder or file, which a browser cannot do by itself."""
 
-    def __init__(self, shortcuts: list[Path]):
+    def __init__(self, shortcuts: list[Path], drives: Callable[[], list[Path]] = list):
         self._shortcuts = shortcuts
+        self._drives = drives  # asked every time: Drive may start after this app
+
+    def drives(self) -> list[str]:
+        return [str(p) for p in self._drives()]
 
     def list(self, path: str) -> dict:
         if not path.strip():
             roots = [p for p in self._shortcuts if p.exists()]
             roots += [d for c in string.ascii_uppercase if (d := Path(f"{c}:/")).exists()] or [Path("/")]
-            return {"path": "", "parent": None, "entries": [self._entry(p, str(p)) for p in roots]}
+            cloud = [self._entry(p, f"Google Drive ({p})") for p in self._drives()]
+            return {"path": "", "parent": None, "entries": cloud + [self._entry(p, str(p)) for p in roots]}
         folder = Path(path.strip().strip('"'))
         if not folder.exists():
             raise NotFound("Bu konum bulunamadı.")

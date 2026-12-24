@@ -106,7 +106,13 @@ HTTP sözleşmesi: [docs/SPEC.md](docs/SPEC.md).
 
 ## Drive ve Colab
 
-Bilgisayara bağlı Drive klasörü normal klasör gibi eklenir. Başka ortamda çalıştırmak için ayarlar ortam değişkenleridir: `ATOLYE_DATA` (veritabanı ve önbellek), `ATOLYE_VERI` (varsayılan veri klasörü), `ATOLYE_HOSTS` (izin verilen ek adresler). Giriş sistemi yoktur, uygulamayı internete açma.
+Bilgisayarda **Masaüstü için Google Drive** uygulaması açıksa Drive, klasör seçicinin en üstünde kendiliğinden çıkar.
+
+- **Doğrudan Drive'da çalışma:** Drive klasörünü normal klasör gibi ekle, düzeltme ve etiketler Drive'daki dosyaya yazılır.
+- **Bilgisayara indirme:** Yavaş gelirse seçicideki "Bilgisayara indir" klasörü `veri/` altına kopyalar. Kesilirse aynı düğme kaldığı yerden sürer, buradaki dosyaların üstüne yazmaz. İndirilen kopyadaki değişiklikler Drive'a gitmez.
+- **Dışa aktarımı gönderme:** Dışa aktar penceresindeki "Gönder", çıktıyı tek zip ya da klasör olarak Drive'a (ya da başka klasöre) kopyalar. Hedefteki aynı isimli çıktının üstüne yazmaz.
+
+Drive uygulaması yoksa "Gönder" ile alınan zip, tarayıcıdan Drive'a elle yüklenebilir. Başka ortamda çalıştırmak için ayarlar ortam değişkenleridir: `ATOLYE_DATA` (veritabanı ve önbellek), `ATOLYE_VERI` (varsayılan veri klasörü), `ATOLYE_HOSTS` (izin verilen ek adresler). Giriş sistemi yoktur, uygulamayı internete açma.
 
 ## Geliştirme
 

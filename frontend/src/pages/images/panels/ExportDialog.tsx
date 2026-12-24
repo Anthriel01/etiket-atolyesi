@@ -1,4 +1,4 @@
-import { Copy } from "lucide-react";
+import { CloudUpload, Copy } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { errorText } from "@/lib/api";
@@ -6,6 +6,8 @@ import { Dialog } from "@/ui/Dialog";
 import { useAsync } from "@/lib/useAsync";
 import { imagesApi, type ExportFormat, type ExportResult, type SplitBy } from "../data/api";
 import type { LabelStore } from "../data/LabelStore";
+import { megabytes } from "@/lib/transfer";
+import { SendExport } from "./SendExport";
 
 const FORMATS: { id: ExportFormat; name: string; about: string }[] = [
   { id: "yolo", name: "YOLO", about: "Her görsel için bir .txt dosyası. Ultralytics ile eğitim için." },
@@ -27,6 +29,7 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
   const [share, setShare] = useState(20);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
+  const [sending, setSending] = useState<string | null>(null);
 
   const run = async () => {
     setBusy(true);
@@ -129,6 +132,9 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
             <code className="field flex items-center overflow-x-auto font-sans whitespace-nowrap">{result.folder}</code>
             <CopyPath path={result.folder} />
           </div>
+          <div className="mt-3">
+            <SendExport key={result.folder} projectId={projectId} folder={result.folder} title={name.trim()} />
+          </div>
         </div>
       )}
       {!!past.data?.length && (
@@ -136,7 +142,8 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
           <h3 className="font-semibold">Önceki çıktılar</h3>
           <ul>
             {past.data.map((e) => (
-              <li key={e.folder} className="flex items-center gap-3">
+              <li key={e.folder}>
+                <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 truncate" title={e.folder}>
                   {e.name || "isimsiz"}
                 </span>
@@ -144,6 +151,21 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
                   {e.format.toUpperCase()}, {e.images} görsel, {new Date(e.made * 1000).toLocaleDateString("tr")}
                 </span>
                 <CopyPath path={e.folder} />
+                {e.folder !== result?.folder && (
+                  <button
+                    className="btn btn-quiet btn-icon"
+                    aria-label={`${e.name || "isimsiz"} çıktısını gönder`}
+                    title="Drive'a ya da başka klasöre gönder"
+                    aria-expanded={sending === e.folder}
+                    onClick={() => setSending(sending === e.folder ? null : e.folder)}
+                  >
+                    <CloudUpload size={16} />
+                  </button>
+                )}
+                </div>
+                {sending === e.folder && e.folder !== result?.folder && (
+                  <SendExport projectId={projectId} folder={e.folder} title={e.name || "isimsiz"} />
+                )}
               </li>
             ))}
           </ul>
@@ -152,8 +174,6 @@ export function ExportDialog(props: { projectId: string; store: LabelStore; rema
     </Dialog>
   );
 }
-
-const megabytes = (bytes: number) => `${(bytes / 1048576).toLocaleString("tr", { maximumFractionDigits: 1 })} MB`;
 
 function CopyPath({ path }: { path: string }) {
   return (

@@ -17,9 +17,10 @@ from app.adapters.database import (
     ReviewRepo,
     SuggestionRepo,
 )
+from app.adapters.drives import google_drives
 from app.adapters.images.exporters import CocoExporter, YoloExporter
 from app.adapters.images.folder_store import FolderImageStore
-from app.api import audio, files, images, live, suggestions
+from app.api import audio, files, images, live, suggestions, transfer
 from app.config import Config
 from app.services.audio import AudioService
 from app.services.audio_checks import check_audio
@@ -28,6 +29,7 @@ from app.services.fill import FillService
 from app.services.images import ImageService
 from app.services.live import LiveService
 from app.services.suggestions import BoxSuggestions, SuggestionService, TranscriptSuggestions
+from app.services.transfer import TransferService
 
 
 @dataclass
@@ -61,7 +63,8 @@ def build(config: Config) -> Parts:
         records, dataset = audio_service.current(id)
         return check_audio(records, length, dataset.audio if dataset.instant else None)
 
-    browser = FileBrowser([config.drop / "ses", config.drop / "gorsel"])
+    inbox = {area: config.drop / area for area in ("ses", "gorsel")}
+    browser = FileBrowser(list(inbox.values()), google_drives)
     return Parts(
         routers=[
             files.build_router(browser),
@@ -69,6 +72,7 @@ def build(config: Config) -> Parts:
             images.build_router(image_service, FillService(image_service)),
             suggestions.build_router(suggestion_service),
             live.build_router(LiveService(image_service)),
+            transfer.build_router(TransferService(inbox), image_service),
         ],
         close=db.close,
     )

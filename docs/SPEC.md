@@ -42,6 +42,12 @@ GET    /api/images/projects/{id}/checks          [{id,title,hint,total,items:[{k
 POST   /api/images/projects/{id}/export {format:"yolo"|"coco",name,split:"none"|"video"|"mixed",share}   {folder,images,val,notes,extra_bytes}; isim varsa 409
 GET    /api/images/projects/{id}/exports         [{name,format,folder,images,made}]
 
+GET    /api/fs/drives                     [Google Drive klasörlerinin yolları]
+POST   /api/transfer/pull {path,area:"ses"|"gorsel"}                  iş; Drive'dan veri/ altına
+POST   /api/transfer/send {project_id,folder,destination,packed}      iş; folder: exports listesinden
+GET    /api/transfer/{id}                 {id,kind,state:"running"|"done"|"failed"|"cancelled",done,total,path,kept,message}
+POST   /api/transfer/{id}/cancel
+
 GET    /api/live                          null | {project_id,mode,limit,phase,author,current,last,placed,labelled,empty,left,silent}
 POST   /api/live {project_id,mode:"auto"|"step",limit?}      kullanıcı başlatır
 POST   /api/live/next | /stop             kullanıcı: sıradaki, durdur

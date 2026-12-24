@@ -126,7 +126,7 @@ function NewProjectDialog({ onClose }: { onClose: () => void }) {
         </button>
       }
     >
-      <PathPicker value={path} onChange={setPath} />
+      <PathPicker value={path} onChange={setPath} area="gorsel" />
       <p className="mt-2 text-[13px] text-muted">Olmayan bir klasörün yolunu yazarsan oluşturulur, görselleri sonra sürükleyip bırakabilirsin.</p>
       <label className="mt-4 block">
         <span className="mb-1 block text-[14px]">Proje adı</span>

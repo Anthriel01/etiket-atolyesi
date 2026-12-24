@@ -114,6 +114,7 @@ function AddSource({ onClose }: { onClose: () => void }) {
       <PathPicker
         value={path}
         files={FILES}
+        area="ses"
         onChange={(p) => {
           setPath(p);
           setFound(null);
