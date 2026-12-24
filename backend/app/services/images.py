@@ -222,7 +222,8 @@ class ImageService:
         )
         written = exporter.export(store, target, val)
         files = [f.stat() for f in (target / "images").rglob("*") if f.is_file()]
-        extra = sum(f.st_size for f in files if f.st_nlink == 1)
+        # Google Drive cannot share files and reports 0 links instead of 1.
+        extra = sum(f.st_size for f in files if f.st_nlink <= 1)
         return {"folder": str(target), "images": written, "val": len(val), "notes": notes, "extra_bytes": extra}
 
     # internals

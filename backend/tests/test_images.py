@@ -486,3 +486,16 @@ def test_bad_export_names_are_refused(tmp_path: Path, name: str) -> None:
     with pytest.raises(InvalidInput):
         service.export(pid, "yolo", name)
     assert not (tmp_path / "disa-aktarim").exists()
+
+
+def test_export_reports_real_copies_where_files_cannot_be_shared(tmp_path: Path, monkeypatch) -> None:
+    Image.new("RGB", (30, 30)).save(tmp_path / "a.jpg")
+    _, service = _make_service()
+    pid = service.add_project(str(tmp_path))["id"]
+    service.save_image(pid, "a.jpg", ImageLabels(done=True))
+
+    def refuse(*_):
+        raise OSError(1, "Google Drive")
+
+    monkeypatch.setattr("os.link", refuse)
+    assert service.export(pid, "yolo", "drive")["extra_bytes"] == (tmp_path / "a.jpg").stat().st_size
